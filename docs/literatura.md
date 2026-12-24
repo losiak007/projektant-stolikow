@@ -211,7 +211,9 @@ Tylne koło dostaje więcej. Autorzy nie badali lądowania na skosie. To siła p
 
 Fizyki lotu nie ruszać. Wzór na pochylenie w bandzie też zostaje: tabela z Nowej Zelandii daje to samo.
 
-### Propozycje (jeszcze niewprowadzone, czekają na decyzję Tomka)
+### Propozycje
+
+Wprowadzone 24.12.2026: nr 5 (4 m w osi, pumptrack 2,5 m), 7, 8 (samo 7 m) i żółty próg z nr 10. Reszta czeka.
 
 | Nr | Parametr | Było | Proponuję | Źródło | Siła |
 |---|---|---|---|---|---|

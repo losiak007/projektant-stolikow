@@ -136,8 +136,8 @@ export function dobierzWLinii(proj, teren, i, strom = "lagodna") {
   // drugi obieg: ciaśniejszy łuk (do 1,5 g), czyli niższa lipa przy tym samym kącie
   szukaj: for (const g of [p.g, 1.5]) for (let kat = p.kat; kat >= 10; kat -= kat > 14 ? 3 : 2) {
     const e = { ...dobierzStolik(v * 1.05, { kat, g }, sp, stary?.rk ?? null), ...vZm }, { l, pr } = z(e), w = werdykt(l, pr, i);
-    if (!naj || w.poziom < naj.w.poziom || (w.poziom === naj.w.poziom && w.ile < naj.w.ile)) naj = { e, w, kat: Math.round(l.els[i].ks.th / RAD), zmiana: kat !== p.kat || g !== p.g };
-    if (w.poziom === 0) break szukaj;
+    if (!naj || w.dob < naj.w.dob || (w.dob === naj.w.dob && w.ileDob < naj.w.ileDob)) naj = { e, w, kat: Math.round(l.els[i].ks.th / RAD), zmiana: kat !== p.kat || g !== p.g };
+    if (w.dob === 0) break szukaj;
   }
   return naj;
 }
@@ -152,8 +152,15 @@ export function nachylenieBandy(h) {
 export const wysokoscBandy = beta => BANDA.rt * (1 - Math.cos(beta)) + BANDA.b * Math.sin(beta);
 export const pochylenie = (v, r) => Math.atan(v * v / (G * r));                    // [F]
 export const vMaxBandy = (r, beta, mu = MU) => { const k = beta + Math.atan(mu); return k > 1.5 ? 99 : Math.sqrt(G * r * Math.tan(k)); };
-export function dobierzBande(v, kat = 90) {
-  const r = Math.max(3, Math.ceil(v * v * 1.1 / G * 2) / 2);      // zapas 5% prędkości, ok. 1,4 g
+// Progi z wytycznych, zebrane w docs/literatura.md
+export const PROGI = {
+  promien: 4, promienPump: 2.5,              // oś łuku: Tyrol, trasa zielona; pumptrack: Gryzonia [Ź]
+  zaBanda: 10,                               // m do następnego elementu, Tyrol, zielona i niebieska [Ź]
+  doLipy: 7,                                 // m od końca zeskoku do lipy, IMBA Canada podaje 6,7–7,9 [Ź]
+  czuc: 0.3,                                 // m, od kiedy mówimy „czuć lądowanie” [Z] na podstawie Phillips 2015
+};
+export function dobierzBande(v, kat = 90, pump = false) {
+  const r = Math.max(pump ? 3 : PROGI.promien, Math.ceil(v * v * 1.1 / G * 2) / 2);      // zapas 5% prędkości, ok. 1,4 g
   return przytnij({ typ: "banda", kat, r, h: Math.round(ogr(wysokoscBandy(pochylenie(v, Math.min(r, 20))), 0.3, 1.4) * 20) / 20 });
 }
 
@@ -371,7 +378,7 @@ const calk = v => Math.round(kmh(v));
 const n1 = (v, d = 1) => v.toFixed(d).replace(".", ",");
 export function werdykt(linia, pr, i) {
   const o = linia.els[i], e = o.e, W = [];
-  const dodaj = (p, t) => W.push({ p, t });
+  const dodaj = (p, t, lek = false) => W.push({ p, t, lek });      // lek: sama informacja, „Dobierz” jej nie omija
   const [wol, sre, szy] = pr, v = pr.map(p => vNa(linia, p, o.od));
   const dojazd = pr.map(p => !p.stopy.some(q => q.s < o.od - 1e-9 && o.od < q.do - 1e-9));
   if (o.poza) dodaj(2, "Wychodzi poza wczytany teren. Wysokości są tu zmyślone. Przesuń linię.");
@@ -394,7 +401,7 @@ export function werdykt(linia, pr, i) {
     if (F?.poza || F?.gdzie === "za") dodaj(2, "Szybki rider przeleci cały zeskok i spadnie na płaskie. Wydłuż blat albo dobierz do prędkości.");
     if (naj && naj.efh > 1.5) dodaj(2, `Twarde lądowanie: jak upadek z ${n1(naj.efh)} m. To ponad granicę 1,5 m.`);
     else if (naj && naj.efh > 1.0) dodaj(2, `Twarde lądowanie: jak upadek z ${n1(naj.efh)} m. To nie jest hopka rodzinna.`);
-    else if (naj && naj.efh > 0.6) dodaj(1, `Czuć lądowanie: jak upadek z ${n1(naj.efh)} m.`);
+    else if (naj && naj.efh > PROGI.czuc) dodaj(1, `Czuć lądowanie: jak upadek z ${n1(naj.efh)} m.`, naj.efh <= 0.6);
     else if (F && F.zapas > 1.0) dodaj(1, "Mało zapasu: przy prędkości o 5% większej szybki rider ląduje twardo. Wydłuż blat.");
     const kat = ks.th / RAD;
     if (kat > 45) dodaj(2, `Lipa ${Math.round(kat)}° wyrzuca w górę. To hopka dla zaawansowanych.`);
@@ -402,13 +409,14 @@ export function werdykt(linia, pr, i) {
     const g = Number.isFinite(v[2]) ? v[2] ** 2 / (ks.R * G) : 0;
     if (g > 2) dodaj(2, `Najazd dobije zawieszenie: +${n1(g)} g dla szybkiego. Daj mniejsze ugięcie albo dłuższy najazd.`);
     else if (g > 1.5) dodaj(1, `Najazd mocno dociska: +${n1(g)} g dla szybkiego.`);
-    if (F && !F.poza && F.gdzie !== "za" && M && naj.efh <= 0.6)
+    if (F && !F.poza && F.gdzie !== "za" && M && naj.efh <= PROGI.czuc)
       dodaj(0, F.gdzie === "blat" ? "Wszyscy lądują na blacie, miękko." : "Szybki trafia w zeskok, wolniejsi siadają na blacie.");
     // rozbieg po lądowaniu
     const nast = linia.els.slice(i + 1).find(q => q.e.typ !== "prosta");
     if (nast && F && !F.poza) {
       const t = (nast.od - o.do) / Math.max(1, Math.sqrt(F.v2));
       if (t < 0.6) dodaj(1, "Za mało miejsca po lądowaniu. Daj prostą przed następnym elementem.");
+      else if (nast.ks && nast.sLipa - o.do < PROGI.doLipy - 0.05) dodaj(1, `Od końca zeskoku do następnej lipy jest ${n1(nast.sLipa - o.do)} m. Daj co najmniej ${PROGI.doLipy} m.`);
     }
   }
   if (e.typ === "garby") {
@@ -428,7 +436,11 @@ export function werdykt(linia, pr, i) {
     if (slabo > 0.3) dodaj(1, `Na brzegach łuku ściana dopiero rośnie i przez ok. ${n1(slabo, 1)} m nie trzyma szybkiego. Daj prostą co najmniej ${2 * ROZBIEG_BANDY} m przed bandą i za nią.`);
     if (g > 1.8) dodaj(2, `Za ciasno: ${n1(g)} g w zakręcie dla szybkiego. Zwiększ promień.`);
     else if (g > 1.45) dodaj(1, `Mocno wciska w siodło: ${n1(g)} g dla szybkiego.`);
-    if (e.r < 2.4) dodaj(1, "Promień poniżej 2,4 m jest za ciasny na linię rodzinną.");
+    const rMin = linia.pompuje ? PROGI.promienPump : PROGI.promien;
+    if (e.r < rMin) dodaj(1, linia.pompuje ? `Promień poniżej ${n1(rMin)} m jest za ciasny nawet na pumptrack.` : `Promień poniżej ${rMin} m jest za ciasny na łatwą linię.`);
+    // pumptrack to z zasady banda przy garbach, więc wymóg prostej go nie dotyczy
+    const dal = linia.els.slice(i + 1).find(q => q.e.typ !== "prosta");
+    if (!linia.pompuje && dal && dal.od - o.do < PROGI.zaBanda - 0.05) dodaj(1, `Za bandą jest ${n1(dal.od - o.do)} m do następnego elementu. Daj co najmniej ${PROGI.zaBanda} m prostej.`);
     if (!W.length) dodaj(0, `Banda trzyma do ok. ${Math.min(60, calk(vMaxBandy(e.r, o.beta, MU_MOKRO)))} km/h, także na śliskim.`);
   }
   if (e.typ === "prosta") {
@@ -443,7 +455,7 @@ const KTO = ["Wolny", "Średni", "Szybki"];
 const maxNa = (linia, p, o) => { let m = 0; linia.S.forEach((q, k) => { if (q.s >= o.od && q.s <= o.do && p.V[k] > m) m = p.V[k]; }); return m; };
 function wynik(W, v) {
   W.sort((a, b) => b.p - a.p);
-  return { poziom: W[0]?.p ?? 0, zdanie: W[0]?.t ?? "", ile: W.filter(w => w.p > 0).length, reszta: W.slice(1).filter(w => w.p > 0).map(w => w.t), v };
+  return { poziom: W[0]?.p ?? 0, zdanie: W[0]?.t ?? "", ile: W.filter(w => w.p > 0).length, dob: Math.max(0, ...W.filter(w => !w.lek).map(w => w.p)), ileDob: W.filter(w => w.p > 0 && !w.lek).length, reszta: W.slice(1).filter(w => w.p > 0).map(w => w.t), v };
 }
 
 /* ================= PRZEKRÓJ, ZIEMIA ================= */

@@ -88,7 +88,7 @@ const pr = dl => ({ typ: "prosta", dl });
   let zl = 0; for (let c = 50; c <= 3000; c += 7) { const o = ocen([pr(c / 100), { typ: "stolik", dl: 3, h: .8, ug: .15, blat: 3, vZm: 30 }, pr(3)]); if (!bl(o.w[1].v[1] * 3.6, 30, .01)) zl++; } ok("9 pomiar na każdej długości", !zl, `${zl} chybionych`);
 }
 { // 11. „Dobierz” nie daje hopki, do której sam ma uwagi, jeśli da się inaczej
-  let n = 0, zl = 0; for (let sp = -4; sp <= 12; sp += 4) for (let v0 = 12; v0 <= 32; v0 += 4) for (const st of ["lagodna", "srednia", "stroma"]) { n++; const p = { start: { x: 0, z: 0, kat: 0 }, szer: 1.5, v0, elementy: [pr(5), pr(6), pr(20)] }, w = L.dobierzWLinii(p, terenPlaski(sp), 1, st); if (w.w.poziom) { zl++; if (process.env.WIECEJ) console.log(sp, v0, st, w.w.zdanie); } } // zostaje wolny dojazd po równym i pod górę: wolny rider nie wjeżdża, a program to mówi
+  let n = 0, zl = 0; for (let sp = -4; sp <= 12; sp += 4) for (let v0 = 12; v0 <= 32; v0 += 4) for (const st of ["lagodna", "srednia", "stroma"]) { n++; const p = { start: { x: 0, z: 0, kat: 0 }, szer: 1.5, v0, elementy: [pr(5), pr(6), pr(20)] }, w = L.dobierzWLinii(p, terenPlaski(sp), 1, st); if (w.w.dob) { zl++; if (process.env.WIECEJ) console.log(sp, v0, st, w.w.zdanie); } } // zostaje wolny dojazd po równym i pod górę: wolny rider nie wjeżdża, a program to mówi
   ok("11 dobór bez uwag", zl <= 12, `${zl} z ${n} z uwagami`);
   ok("11 szpiczaste garby", ocen([{ typ: "garby", n: 3, dl: 1.5, h: 1 }]).w[0].poziom === 2);
 }
@@ -107,6 +107,16 @@ const pr = dl => ({ typ: "prosta", dl });
   const g = L.przytnij({ ...zw, rk: 9 }), d = L.przytnij({ ...zw, rk: -9 }); ok("step-up/down: granice", g.rk > .2 && g.rk < .6 && bl(d.rk, -.45, .011) && L.nazwaEl(g) === "Step-up" && L.nazwaEl(d) === "Step-down");
   let n = 0, uw = 0, tw = 0; for (const rk of [.4, -.4]) for (const sp of [0, 4, 8]) for (const v0 of [16, 20, 24, 28]) { const p = { start: { x: 0, z: 0, kat: 0 }, szer: 1.5, v0, elementy: [pr(6), { ...zw, rk }, pr(20)] }, w = L.dobierzWLinii(p, terenPlaski(sp), 1); n++; if (w.w.poziom) { uw++; console.log("   uwaga", rk, sp, v0, JSON.stringify(w.e), w.w.zdanie); } if (w.w.poziom === 2) tw++; }
   ok("step-up/down: dobór", tw === 0, `${uw} z ${n} z uwagami`);
+}
+{ // progi z wytycznych: tuż pod progiem ostrzega, na progu milczy
+  const b = r => ({ typ: "banda", kat: 90, r, h: 1 }), uw = (els, i, o) => { const w = ocen(els, { v0: 14, ...o }).w[i]; return [w.zdanie, ...w.reszta].join(" "); };
+  ok("promień bandy 4 m, pumptrack 2,5 m", /za ciasny/.test(uw([pr(6), b(3.9), pr(12)], 1)) && !/za ciasny/.test(uw([pr(6), b(4), pr(12)], 1)) && !/za ciasny/.test(uw([pr(6), b(2.5), pr(12)], 1, { pompuje: true })) && /za ciasny/.test(uw([pr(6), b(2.4), pr(12)], 1, { pompuje: true })) && L.dobierzBande(3).r === 4 && L.dobierzBande(3, 90, true).r === 3);
+  const g = { typ: "garby", n: 2, dl: 4, h: .2 }; ok("10 m za bandą", /Za bandą/.test(uw([pr(6), b(5), pr(9.5), g, pr(5)], 1)) && !/Za bandą/.test(uw([pr(6), b(5), pr(10), g, pr(5)], 1)) && !/Za bandą/.test(uw([pr(6), b(5), pr(3)], 1)) && !/Za bandą/.test(uw([pr(6), b(5), g], 1, { pompuje: true })));
+  const s = L.dobierzStolik(20 / 3.6), x = L.ksztaltStolika(s).xLipa; ok("7 m do następnej lipy", /do następnej lipy/.test(uw([pr(8), s, pr(6.5 - x), s, pr(8)], 1, { v0: 16 })) && !/do następnej lipy/.test(uw([pr(8), s, pr(7 - x), s, pr(8)], 1, { v0: 16 })));
+}
+{ // uwaga „czuć lądowanie” od 0,3 m nie spłaszcza hopek z „Dobierz”
+  const p = { start: { x: 0, z: 0, kat: 0 }, szer: 1.5, v0: 28, elementy: [pr(6), pr(6), pr(20)] }, w = L.dobierzWLinii(p, terenPlaski(4), 1, "stroma");
+  ok("próg 0,3 m ostrzega, nie zmienia wymiarów", w.w.poziom === 1 && w.w.dob === 0 && /Czuć/.test(w.w.zdanie) && w.e.h === 1.35 && w.e.dl === 5.2);
 }
 { // przejazd ludzika: te same loty co w obliczeniach, bez dziur w czasie
   const { nagraj, wChwili } = await import("../public/tor/rider.js");

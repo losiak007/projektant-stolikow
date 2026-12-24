@@ -9,7 +9,7 @@ const esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 /* ---------- stan ---------- */
 let proj, teren, zazn = null, linia, prz, wer, hist = [], scena = null, widok = "skos";
 const WZORY = {
-  rodzinna: { t: "Linia rodzinna", o: "Dwa stoliki, garby i banda na łagodnym spadku", v0: 12, spadek: 6, kier: 45, plan: [["prosta", 14], ["stolik"], ["prosta", 10], ["garby", 3, 3.6, 0.25], ["prosta", 5], ["banda", 90], ["prosta", 8], ["stolik"], ["prosta", 10]] },
+  rodzinna: { t: "Linia rodzinna", o: "Dwa stoliki, garby i banda na łagodnym spadku", v0: 12, spadek: 6, kier: 45, plan: [["prosta", 14], ["stolik"], ["prosta", 10], ["garby", 3, 3.6, 0.25], ["prosta", 5], ["banda", 90], ["prosta", 10], ["stolik"], ["prosta", 10]] },
   kaskada: { t: "W górę i w dół", o: "Stolik, step-up i step-down z bandą na końcu", v0: 18, spadek: 6, kier: 45, plan: [["prosta", 12], ["stolik"], ["prosta", 11], ["stolik", 0.4], ["prosta", 12], ["stolik", -0.4], ["prosta", 12], ["banda", 90], ["prosta", 10]] },
   hopka: { t: "Jedna hopka", o: "Dojazd, stolik i wybieg", v0: 18, spadek: 3, plan: [["prosta", 10], ["stolik"], ["prosta", 10]] },
   pump: { t: "Pump track, owal", o: "Garby i dwie bandy 180°, zamknięta pętla", v0: 16, spadek: 0, pompuje: true, rowno: true, plan: [["garby", 4, 3, 0.25], ["banda", 180, 4, 0.85], ["garby", 4, 3, 0.25], ["banda", 180, 4, 0.85]] },
@@ -23,7 +23,7 @@ function zrob(p, t, typ, i, arg = {}) {
   const v = najszybszy(predkosci(p, t, i), p);
   if (typ === "prosta") return { typ, dl: arg.dl ?? 6 };
   if (typ === "garby") return { typ, n: arg.n ?? 3, dl: arg.dl ?? 3.2, h: arg.h ?? 0.3 };
-  if (typ === "banda") { const b = L.dobierzBande(v, arg.kat ?? 90); return arg.r ? { ...b, r: arg.r, h: arg.h } : b; }
+  if (typ === "banda") { const b = L.dobierzBande(v, arg.kat ?? 90, p.pompuje); return arg.r ? { ...b, r: arg.r, h: arg.h } : b; }
   return L.dobierzWLinii({ ...p, elementy: [...p.elementy.slice(0, i), { ...(arg.rk != null ? { typ: "stolik", dl: 2.4, h: 0.6, ug: 0.1, blat: 2, rk: arg.rk } : { typ: "prosta", dl: 6 }) }, ...p.elementy.slice(i)] }, t, i, arg.strom ?? "lagodna").e;
 }
 function zWzoru(id) {
@@ -161,10 +161,10 @@ $("panel").addEventListener("click", ev => {
   if (d.f) return krok(d.f, +d.kr);
   if (d.dob) {
     const e = E[zazn]; if (d.dob === "odwroc") e.kat = -e.kat;
-    else if (d.dob === "banda") { const v = wer[zazn].v, vm = [v[2], v[1], v[0]].find(Number.isFinite) || proj.v0 / 3.6; E[zazn] = { ...L.dobierzBande(vm, e.kat), ...(e.vZm ? { vZm: e.vZm } : {}) }; }
+    else if (d.dob === "banda") { const v = wer[zazn].v, vm = [v[2], v[1], v[0]].find(Number.isFinite) || proj.v0 / 3.6; E[zazn] = { ...L.dobierzBande(vm, e.kat, proj.pompuje), ...(e.vZm ? { vZm: e.vZm } : {}) }; }
     else {
       const w = L.dobierzWLinii(proj, teren, zazn, d.dob); E[zazn] = w.e;
-      if (w.w.poziom) kom(`Nie znalazłem tu hopki bez uwag. Zostaje: ${w.w.zdanie}`, 9000); else if (w.zmiana) kom(`Zmieniłem hopkę (lipa ${w.kat}°), bo przy zwykłej wersji ktoś z trójki miałby kłopot.`, 7000);
+      if (w.w.poziom && !w.w.dob) kom(`${w.w.zdanie} Chcesz miękciej, obniż lipę.`, 7000); else if (w.w.poziom) kom(`Nie znalazłem tu hopki bez uwag. Zostaje: ${w.w.zdanie}`, 9000); else if (w.zmiana) kom(`Zmieniłem hopkę (lipa ${w.kat}°), bo przy zwykłej wersji ktoś z trójki miałby kłopot.`, 7000);
     }
     return przelicz();
   }

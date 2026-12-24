@@ -56,6 +56,11 @@ Garby: podniesiony cosinus, proporcja ok. 10 : 1 (USA Cycling za książką McCo
 (0,025 / 0,015 / 0,008), tarcie boczne opony (0,35, na śliskim 0,2), pompowanie, przekrój bandy, skarpa
 1 : 1,25, zapas na zagęszczenie 25%, starty riderów ±25%, progi werdyktów inne niż 1,5 m i 1,5 g (Trailism).
 
+**Progi z wytycznych** (`PROGI` w `linia.js`, źródła w `literatura.md`; Tomek zatwierdził 24.12.2026): promień bandy co najmniej 4 m
+w osi (pumptrack 2,5 m), 10 m prostej za bandą (nie dotyczy pumptracka), 7 m od końca zeskoku do następnej lipy, „czuć lądowanie”
+od 0,3 m zamiast 0,6 m. Wszystkie dają żółtą uwagę. Lądowanie
+0,3–0,6 m jest tylko informacją: „Dobierz” go nie omija, bo wtedy od 24 km/h „stroma” wychodziła bardziej płaska niż „łagodna”.
+
 ## Teren
 Wysokości z siatki 2 m, zapis co 0,1 m, dwukrotnie wygładzone. Wystarcza do położenia linii,
 nie wystarcza do tyczenia: palik 0 oraz początki i końce elementów trzeba zniwelować na miejscu.
@@ -63,8 +68,8 @@ nie wystarcza do tyczenia: palik 0 oraz początki i końce elementów trzeba zni
 ## Do decyzji Tomka
 - **Zeskok łagodniejszy (ok. 16°) i dłuższy o ok. 2 m.** Według rachunku krytyka przy 24 km/h / 30° i +10%
   prędkości daje lądowanie jak z 0,39 m zamiast 1,47 m. Zmienia geometrię zeskoku, więc nie jest zrobiony.
-- **Propozycje z literatury** (`docs/literatura.md`, rozdz. 3): większy opór toczenia, większe promienie band, dłuższy wyjazd,
-  ostrzejsze progi lądowania dla linii rodzinnych. Opór toczenia zmieni wyniki istniejących projektów, więc najpierw pomiar.
+- **Propozycje z literatury** (`docs/literatura.md`, rozdz. 3): większy opór toczenia, limity pochylenia band i wysokości stolika.
+  Opór toczenia zmieni wyniki istniejących projektów, więc najpierw pomiar.
 
 ## Przegląd krytyka z 24.12.2026 (poprawione, testy na końcu `tools/test-tor.mjs`)
 1. Arkusz drukuje wszystkie ostrzeżenia, a przy błędach nagłówek „NIE BUDOWAĆ W TEJ POSTACI”.
