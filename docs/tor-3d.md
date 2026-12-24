@@ -63,7 +63,8 @@ nie wystarcza do tyczenia: palik 0 oraz początki i końce elementów trzeba zni
 ## Do decyzji Tomka
 - **Zeskok łagodniejszy (ok. 16°) i dłuższy o ok. 2 m.** Według rachunku krytyka przy 24 km/h / 30° i +10%
   prędkości daje lądowanie jak z 0,39 m zamiast 1,47 m. Zmienia geometrię zeskoku, więc nie jest zrobiony.
-- Warstwa z istniejącymi singlami stowarzyszenia (GPX/KML).
+- **Propozycje z literatury** (`docs/literatura.md`, rozdz. 3): większy opór toczenia, większe promienie band, dłuższy wyjazd,
+  ostrzejsze progi lądowania dla linii rodzinnych. Opór toczenia zmieni wyniki istniejących projektów, więc najpierw pomiar.
 
 ## Przegląd krytyka z 24.12.2026 (poprawione, testy na końcu `tools/test-tor.mjs`)
 1. Arkusz drukuje wszystkie ostrzeżenia, a przy błędach nagłówek „NIE BUDOWAĆ W TEJ POSTACI”.
