@@ -7,7 +7,14 @@ liczy pełną geometrię skoczni i parametry lotu — tak, żeby dało się świ
 
 **Live:** https://stoliki.pages.dev
 
-## Narzędzia (zakładki)
+## Projektant linii 3D (`/tor/`)
+
+Cała linia z hopkami, garbami i bandami w 3D, na równym terenie albo na LIDAR-ze z Geoportalu.
+Mówi, co stanie się z wolnym, średnim i szybkim riderem, i drukuje arkusz dla koparki.
+**Wersja robocza: arkusza nie dawać jeszcze koparce**, lista znanych błędów jest w opisie.
+Opis i założenia: [`docs/tor-3d.md`](docs/tor-3d.md). Test: `node tools/test-tor.mjs`.
+
+## Narzędzia starego projektanta (zakładki)
 
 1. **🟫 Projekt skoczni** — pełny stolik/gap z presetami, tabelą tyczenia i symulacją
    (wachlarz prędkości + wkład ridera: boost +3 mph / squash −5 mph wg Trailism).
@@ -106,7 +113,7 @@ Całość to jeden statyczny plik: [`public/index.html`](public/index.html) — 
 Podgląd lokalny:
 
 ```sh
-npx http-server public -p 8642
+npx http-server public -p 8653
 ```
 
 Deploy (Cloudflare Pages):

@@ -9,11 +9,22 @@ Cel narzędzia: projektować łagodne, "family friendly" skocznie MTB i dawać w
 Rozmowa po polsku, luźnym tonem. Jeden plik: **`public/index.html`** (vanilla JS + SVG, bez builda).
 
 ## Jak uruchomić
-- Podgląd lokalny: `npx http-server public -p 8642`
+- Podgląd lokalny: `npx http-server public -p 8653`
 - Walidacja modelu: `node tools/selfeval.js` (kotwice do Lee, mtbr, Cutlaps, tabeli Trailism)
 - Deploy: `npx wrangler pages deploy` (Cloudflare Pages, projekt `stoliki`, konto tomek@byss.pl)
 - Na nowej maszynie zaloguj CLI: `gh auth login` oraz `npx wrangler login`
 - Live: **https://stoliki.pages.dev** — to JEDYNY adres (decyzja: bez custom domeny/byss.pl)
+
+## Projektant linii 3D (v9)
+Nowe narzędzie w `public/tor/` (three.js, moduły ES, bez builda). Przed zmianami przeczytaj
+[`docs/tor-3d.md`](docs/tor-3d.md) i puść `node tools/test-tor.mjs`. `skocznia.js` to kopia 1:1 fizyki
+z `public/index.html`, nie zmieniać jej osobno.
+
+## Dane stowarzyszenia (single, Bike Park Warszewo, plan prac)
+Są w prywatnym repo `losiak007/lesne-sciezki`, na dysku `~/Projects/LesneSciezki`
+(nie ma: `git clone https://github.com/losiak007/lesne-sciezki.git ~/Projects/LesneSciezki`; jest: `git pull`).
+Zacznij od **`dla-projektanta/PRZEWODNIK.md`** i trzymaj się go. Z tamtego repo tylko czytamy, nic w nim nie zmieniamy.
+To repo jest **publiczne**: przenosimy tu wyłącznie to, na co przewodnik pozwala.
 
 ## Zasady, których trzymamy się przy zmianach
 1. **Źródła: TYLKO rowerowe** — Trailism (spec główny), Lee Likes Bikes, IMBA, mtbr, Cutlaps,

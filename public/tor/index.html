@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projektant linii | Leśne Ścieżki</title>
+<meta name="description" content="Projektant linii z hopkami, garbami i bandami na prawdziwym terenie.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231d4b3e'/%3E%3Cpath d='M3 24h5q6 0 9-11l7 1q2 10 5 10z' fill='%23f2f5f4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styl.css">
+</head>
+<body>
+<header>
+  <strong>Leśne Ścieżki</strong>
+  <input id="nazwa" aria-label="Nazwa linii" spellcheck="false" maxlength="60">
+  <nav>
+    <button id="b-cofnij" title="Cofnij (Ctrl+Z)">Cofnij</button>
+    <button id="b-wzory">Zacznij od wzoru</button>
+    <button id="b-teren">Teren</button>
+    <button id="b-link">Kopiuj link</button>
+    <button id="b-druk" class="gl">Arkusz dla koparki</button>
+  </nav>
+</header>
+<main>
+  <div id="scena">
+    <div class="widoki" role="group" aria-label="Widok">
+      <button data-w="skos" aria-pressed="true">Skos</button><button data-w="gora">Z góry</button><button data-w="bok">Z boku</button><button data-w="siodlo">Z siodła</button>
+    </div>
+    <label id="siodlo" hidden>Przejedź linię <input type="range" id="siodlo-s" min="0" max="100" step="0.1" value="0"></label>
+    <div class="legenda"><span>Prędkość średniego ridera</span><i></i><span>8</span><span>32 km/h</span></div>
+    <p id="kom" role="status" hidden></p>
+  </div>
+  <div id="dodaj" role="group" aria-label="Dodaj element"></div>
+  <div id="tor"></div>
+  <aside id="panel"></aside>
+</main>
+<dialog id="d-teren">
+  <form method="dialog">
+    <h2>Teren</h2>
+    <p>Wklej współrzędne albo link z Google Maps. Pobiorę kwadrat 120 × 120 m z LIDAR-u Geoportalu.</p>
+    <label>Miejsce <input id="t-gdzie" placeholder="53.4750, 14.5000" autocomplete="off"></label>
+    <p id="t-stan" role="status"></p>
+    <div class="rz"><button type="button" id="t-pobierz" class="gl">Pobierz teren</button><button type="button" id="t-gps">Tu, gdzie stoję</button></div>
+    <label class="ch"><input type="checkbox" id="t-orto"> Pokaż zdjęcie lotnicze</label>
+    <hr>
+    <label>Albo równy teren ze spadkiem, % <input id="t-spadek" type="number" min="-15" max="15" step="1" value="4"></label>
+    <div class="rz"><button type="button" id="t-plaski">Ustaw równy teren</button><button value="x">Zamknij</button></div>
+  </form>
+</dialog>
+<dialog id="d-wzory"><form method="dialog"><h2>Zacznij od wzoru</h2><p>Zastąpi obecną linię. Możesz to cofnąć.</p><div id="wzory"></div><button value="x">Zamknij</button></form></dialog>
+<article id="arkusz"></article>
+<script type="module" src="app.js"></script>
+</body>
+</html>
