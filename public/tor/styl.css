@@ -53,7 +53,7 @@ svg.tech .tor{fill:none;stroke-width:1.6}svg.tech .t0{stroke:var(--v0)}svg.tech 
 .rozw .seg.z rect{fill:var(--zaz);stroke:var(--zaz)}.rozw .seg.z text{fill:#fff;font-weight:600}.rozw .tlo-z{fill:rgba(214,18,107,.1)}.rozw .kursor{stroke:var(--zaz);stroke-width:2}.rozw .seg:focus-visible{outline:none}.rozw .seg:focus-visible rect{stroke:var(--v1);stroke-width:3}
 dialog{border:1px solid var(--tusz);background:var(--pan);color:inherit;max-width:460px;width:92vw;padding:22px 24px}dialog::backdrop{background:rgba(20,32,29,.45)}
 dialog label{display:block;margin:10px 0}dialog input:not([type=checkbox]){display:block;width:100%;border:1px solid var(--tusz);padding:7px 9px;background:#fff}dialog .ch input{margin-right:8px}
-.rz{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}dialog hr{border:0;border-top:1px solid var(--lin);margin:16px 0}#wzory{display:grid;gap:8px;margin:12px 0}#wzory button{text-align:left;padding:10px 12px}#wzory small{display:block;color:var(--drugi)}
+.rz{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}dialog hr{border:0;border-top:1px solid var(--lin);margin:16px 0}#wzory,#wczesniejsze{display:grid;gap:8px;margin:12px 0}#wczesniejsze h3{margin:6px 0 0;font-size:15px}#wzory button,#wczesniejsze button{text-align:left;padding:10px 12px}#wzory small,#wczesniejsze small{display:block;color:var(--drugi)}
 #arkusz{display:none}
 @media (max-width:1180px) and (min-width:861px){main{grid-template-columns:minmax(0,1fr) 380px}header strong{display:none}}
 @media (max-width:860px){
@@ -63,5 +63,5 @@ dialog label{display:block;margin:10px 0}dialog input:not([type=checkbox]){displ
 @media print{
  @page{size:A4;margin:13mm}html,body{height:auto;background:#fff}body{display:block;font-size:11pt}header,main,dialog{display:none!important}#arkusz{display:block}
  #arkusz h1{font-size:22pt;margin:0}#arkusz h2{font-size:14pt;margin:14pt 0 4pt}#arkusz table{border-collapse:collapse;width:100%;font-size:10pt}#arkusz th,#arkusz td{border:.5pt solid #000;padding:2pt 5pt;text-align:left}#arkusz .pal{width:78%}#arkusz .lipa{font-weight:600}
- #arkusz section{break-before:page}#arkusz tr,#arkusz svg{break-inside:avoid}#arkusz .wazne{border:1pt solid #000;padding:5pt 8pt;font-weight:600}#arkusz p{margin:5pt 0}svg.tech *{stroke-opacity:1}svg.tech .ziemia{fill:#ddd}svg.tech .ug{stroke:#000}svg.tech .ugt{fill:#000}
+ #arkusz section{break-before:page}#arkusz tr,#arkusz svg{break-inside:avoid}#arkusz .wazne ul{margin:3pt 0 0;padding-left:14pt;font-weight:400}#arkusz .wazne{border:1pt solid #000;padding:5pt 8pt;font-weight:600}#arkusz p{margin:5pt 0}svg.tech *{stroke-opacity:1}svg.tech .ziemia{fill:#ddd}svg.tech .ug{stroke:#000}svg.tech .ugt{fill:#000}
 }

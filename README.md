@@ -11,7 +11,7 @@ liczy pełną geometrię skoczni i parametry lotu — tak, żeby dało się świ
 
 Cała linia z hopkami, garbami i bandami w 3D, na równym terenie albo na LIDAR-ze z Geoportalu.
 Mówi, co stanie się z wolnym, średnim i szybkim riderem, i drukuje arkusz dla koparki.
-**Wersja robocza: arkusza nie dawać jeszcze koparce**, lista znanych błędów jest w opisie.
+Model nie był jeszcze porównany ze zmierzoną hopką: pierwszy arkusz sprawdźcie taśmą i licznikiem.
 Opis i założenia: [`docs/tor-3d.md`](docs/tor-3d.md). Test: `node tools/test-tor.mjs`.
 
 ## Narzędzia starego projektanta (zakładki)

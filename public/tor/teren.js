@@ -71,6 +71,29 @@ export function wygladz(H, n, razy = 2) {
   return A;
 }
 
+// Luki w danych. Poza Polską serwer zwraca 0,0, ale 0,0 bywa też prawdziwe (Międzyodrze), więc
+// plama zer to brak danych tylko wtedy, gdy dookoła niej teren nigdzie nie schodzi w pobliże zera.
+// Dziury do 2 oczek od brzegu łatamy z sąsiadów, większych nie zgadujemy (zwraca false).
+export function uzupelnij(H, n) {
+  const sas = q => { const i = q % n, o = []; if (i) o.push(q - 1); if (i < n - 1) o.push(q + 1); if (q >= n) o.push(q - n); if (q < n * (n - 1)) o.push(q + n); return o; };
+  if (H.every(v => v === 0 || Number.isNaN(v))) return false;
+  const byl = new Uint8Array(H.length);
+  for (let s = 0; s < H.length; s++) {
+    if (H[s] !== 0 || byl[s]) continue;
+    const pl = [s]; let brzeg = Infinity; byl[s] = 1;
+    for (let k = 0; k < pl.length; k++) for (const q of sas(pl[k])) {
+      if (H[q] === 0) { if (!byl[q]) { byl[q] = 1; pl.push(q); } } else if (!Number.isNaN(H[q])) brzeg = Math.min(brzeg, Math.abs(H[q]));
+    }
+    if (brzeg > 0.5) for (const q of pl) H[q] = NaN;
+  }
+  for (let raz = 0; raz < 2; raz++) {
+    const nowe = [];
+    H.forEach((v, q) => { if (!Number.isNaN(v)) return; const w = sas(q).map(k => H[k]).filter(Number.isFinite); if (w.length) nowe.push([q, w.reduce((a, b) => a + b) / w.length]); });
+    for (const [q, v] of nowe) H[q] = v;
+  }
+  return !H.some(Number.isNaN);
+}
+
 export async function pobierzTeren(lat, lon, bok = 120, krok = 2, postep = () => {}) {
   const s = doPuwg(lat, lon), n = Math.round(bok / krok) + 1, pol = (n - 1) * krok / 2;
   const N0 = Math.round(s.N), E0 = Math.round(s.E);
@@ -104,12 +127,7 @@ export async function pobierzTeren(lat, lon, bok = 120, krok = 2, postep = () =>
     }
   };
   await Promise.all([robota(), robota(), robota()]);
-  const braki = H.reduce((s, v) => s + (Number.isNaN(v) ? 1 : 0), 0);
-  // poza Polską serwer zwraca same 0,0; pojedyncze zera są prawdziwe (Szczecin, Międzyodrze)
-  const zera = H.reduce((s, v) => s + (v === 0 ? 1 : 0), 0);
-  if (zera > pkt.length * 0.98 || braki > pkt.length * 0.02) throw new Error("Dla tego miejsca Geoportal nie ma pełnych danych wysokości.");
-  const sr = H.reduce((s, v) => s + (v || 0), 0) / (pkt.length - braki || 1);
-  for (let i = 0; i < H.length; i++) if (Number.isNaN(H[i])) H[i] = sr;
+  if (!uzupelnij(H, n)) throw new Error("Dla tego miejsca Geoportal nie ma pełnych danych wysokości.");
   const G = wygladz(H, n), h0 = G[((n - 1) / 2 | 0) * n + ((n - 1) / 2 | 0)];
   return terenZSiatki({
     n, krok, lat, lon, N0, E0, npm: h0,

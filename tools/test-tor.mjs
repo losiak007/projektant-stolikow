@@ -1,7 +1,8 @@
 // Testy silnika linii: node tools/test-tor.mjs
 import { liczSkocznie, profilSkoczni, G } from "../public/tor/skocznia.js";
 import * as L from "../public/tor/linia.js";
-import { terenPlaski, doPuwg } from "../public/tor/teren.js";
+import { terenPlaski, terenZSiatki, uzupelnij, doPuwg } from "../public/tor/teren.js";
+import { arkusz, paliki, csvPalikow } from "../public/tor/rysunki.js";
 let zle = 0;
 const ok = (n, w, opis = "") => { console.log(`${w ? "OK " : "ZLE"} ${n} ${opis}`); if (!w) zle++; };
 const bl = (a, b, t) => Math.abs(a - b) <= t;
@@ -47,4 +48,55 @@ ok("ściana bandy 40° ≈ 2 ft", bl(L.wysokoscBandy(40 / 57.296), .61, .03));
 // 8. ziemia: prosty wał kontra wzór
 { const { l } = linia([{ typ: "stolik", dl: 2.4, h: .5, ug: .08, blat: 2 }]); const k = l.els[0].ks; let A = 0; for (let i = 1; i < k.pts.length; i++) { const h = (k.pts[i][1] + k.pts[i - 1][1]) / 2; A += (k.pts[i][0] - k.pts[i - 1][0]) * (h * 1.5 + h * h * L.SKARPA); } const z = L.ziemia(l)[0]; ok("kubatura stolika", bl(z.nasyp, A, A * .04), `${z.nasyp.toFixed(2)} / ${A.toFixed(2)} m³`); }
 ok("PUWG Śnieżka", bl(doPuwg(50.73604, 15.73985).N, 323853.4, .5));
+
+/* ---------- usterki z przeglądu 24.12.2026: każda ma tu swój test ---------- */
+const ocen = (els, { sp = 0, v0 = 20, teren = terenPlaski(sp), ...r } = {}) => { const p = { nazwa: "t", start: { x: 0, z: 0, kat: 0 }, szer: 1.5, v0, elementy: els, ...r }, l = L.zbuduj(p, teren), pr = L.przejazdy(l, p), w = l.els.map((_, i) => L.werdykt(l, pr, i)); return { p, l, pr, w, html: () => arkusz(l, p, pr, w) }; };
+const pr = dl => ({ typ: "prosta", dl });
+{ // 1. arkusz drukuje każde ostrzeżenie
+  const o = ocen([pr(5), { typ: "stolik", dl: 3, h: .9, ug: .2, blat: 2 }, pr(15)], { sp: 3, v0: 30 }), h = o.html();
+  ok("1 arkusz ma ostrzeżenia", o.w[1].poziom === 2 && h.includes("NIE BUDOWAĆ") && o.w.every(w => !w.poziom || [w.zdanie, ...w.reszta].every(t => h.includes(t))));
+}
+{ // 2. rider, który staje w środku
+  const a = ocen([pr(30)], { v0: 10 }).w[0], b = ocen([pr(20), pr(5)], { v0: 6, sp: -5 }).w[0], c = ocen([{ typ: "garby", n: 6, dl: 3, h: .3 }, pr(5)], { v0: 12 }).w[0];
+  ok("2 staje w środku", a.poziom === 1 && b.poziom === 2 && c.poziom === 2, a.zdanie + " | " + b.zdanie);
+}
+{ // 3. paliki od prawdziwego terenu, także przy płycie
+  const n = 61, H = Array.from({ length: n * n }, (_, q) => -.05 * ((q % n) * 2 - 60) + .15 * Math.sin(q * 1.7)), t = terenZSiatki({ n, krok: 2, H });
+  for (const rowno of [false, true]) { const { l } = ocen([{ typ: "garby", n: 4, dl: 3, h: .3 }, pr(6)], { teren: t, rowno }), P = paliki(l); ok(`3 paliki od terenu, płyta: ${rowno}`, P.every(p => bl(p.nad, P[0].wzgl + l.S[0].y + p.wzgl - t.h(p.x, p.zz), 1e-6)) && (!rowno || P.some(p => p.nad < -.05))); }
+}
+{ // 4. to, co pokaże poziomica i taśma na spadku
+  for (const [sp, kat, dl] of [[0, 20, 3.2], [10, 14.6, 3.137], [15, 11.9, 3.116]]) { const { l, html } = ocen([pr(5), { typ: "stolik", dl: 3.2, h: .8, ug: .16, blat: 3 }, pr(10)], { sp }), k = L.kontrola(l, l.els[1]); ok(`4 lipa na spadku ${sp}%`, bl(k.kat * 57.296, kat, .6) && bl(k.dl, dl, .01) && html().includes(`pokaże ${Math.round(k.kat * 57.296)}°`), `${(k.kat * 57.296).toFixed(1)}° taśma ${k.dl.toFixed(3)}`); }
+}
+{ // 5. banda: ściana w tabeli i pełna na wejściu w łuk, gdy jest dojazd
+  const b = L.dobierzBande(25 / 3.6), z = ocen([pr(6), b, pr(6)], { v0: 19 }), bez = ocen([b, pr(6)], { v0: 19 }), S = paliki(z.l).filter(p => p.el === 1), pocz = S.find(p => p.co === "początek łuku");
+  ok("5 ściana na wejściu", bl(pocz.sciana.h, b.h, .02) && S[0].d < 0 && S[0].sciana.h < .01 && z.w[1].poziom === 0, `${pocz.sciana.h.toFixed(2)} z ${b.h}`);
+  ok("5 bez dojazdu ostrzega", bez.w[0].poziom > 0, bez.w[0].zdanie);
+  ok("5 najwyższa ściana jest do zbudowania", L.przytnij({ typ: "banda", kat: 90, r: 4, h: 9 }).h === 1.4 && bl(L.sciana(L.naS(ocen([pr(6), { typ: "banda", kat: 90, r: 4, h: 1.4 }, pr(6)]).l.S, 9), 1.5).h, 1.4, .01));
+}
+{ // 6. granice: dobór i link dają to samo
+  let zl = 0; for (let v = 10; v <= 45; v += 2.5) for (const st of ["lagodna", "srednia", "stroma"]) { const e = L.dobierzStolik(v / 3.6, st); if (JSON.stringify(L.przytnij(e)) !== JSON.stringify(e)) zl++; }
+  const e = L.przytnij({ typ: "stolik", dl: 1, h: 2.5, ug: .8, blat: 3 }), k = L.ksztaltStolika(e); ok("6 granice wspólne", !zl && bl(e.h, k.h, .001) && bl(e.ug, k.ug, .011), JSON.stringify(e));
+}
+{ // 7. teren
+  const n = 61, sk = () => new Float64Array(n * n).fill(12), a = sk(); a[500] = NaN; a[900] = 0; const A = uzupelnij(a, n);
+  const b = sk(); for (let q = 0; q < n * n; q++) if (q % n < 24) b[q] = 0; const c = Float64Array.from({ length: n * n }, (_, q) => Math.max(0, Math.round((q % n) - 20) / 10));
+  ok("7 luki w terenie", A && a[500] === 12 && a[900] === 12 && !uzupelnij(b, n) && uzupelnij(c, n) && !uzupelnij(new Float64Array(n * n), n));
+  const t = terenZSiatki({ n, krok: 2, H: Array(n * n).fill(0) }), o = ocen([pr(10), pr(40)], { teren: t, start: { x: 40, z: 0, kat: 0 } }); ok("7 wyjście poza teren", o.w[1].poziom === 2 && /poza wczytany/.test(o.w[1].zdanie) && o.html().includes("poza wczytany"));
+}
+{ // 9. zmierzona prędkość wygrywa zawsze
+  const a = ocen([pr(40), { ...pr(5), vZm: 25 }, pr(5)], { v0: 8 }); ok("9 pomiar po postoju", a.w[1].v.every(Number.isFinite) && bl(a.w[1].v[1] * 3.6, 25, .01));
+  let zl = 0; for (let c = 50; c <= 3000; c += 7) { const o = ocen([pr(c / 100), { typ: "stolik", dl: 3, h: .8, ug: .15, blat: 3, vZm: 30 }, pr(3)]); if (!bl(o.w[1].v[1] * 3.6, 30, .01)) zl++; } ok("9 pomiar na każdej długości", !zl, `${zl} chybionych`);
+}
+{ // 11. „Dobierz” nie daje hopki, do której sam ma uwagi, jeśli da się inaczej
+  let n = 0, zl = 0; for (let sp = -4; sp <= 12; sp += 4) for (let v0 = 12; v0 <= 32; v0 += 4) for (const st of ["lagodna", "srednia", "stroma"]) { n++; const p = { start: { x: 0, z: 0, kat: 0 }, szer: 1.5, v0, elementy: [pr(5), pr(6), pr(20)] }, w = L.dobierzWLinii(p, terenPlaski(sp), 1, st); if (w.w.poziom) { zl++; if (process.env.WIECEJ) console.log(sp, v0, st, w.w.zdanie); } } // zostaje wolny dojazd po równym i pod górę: wolny rider nie wjeżdża, a program to mówi
+  ok("11 dobór bez uwag", zl <= 12, `${zl} z ${n} z uwagami`);
+  ok("11 szpiczaste garby", ocen([{ typ: "garby", n: 3, dl: 1.5, h: 1 }]).w[0].poziom === 2);
+}
+{ // pętla: ściana przechodzi przez miejsce sklejenia
+  const g = { typ: "garby", n: 4, dl: 3, h: .25 }, b = { typ: "banda", kat: 180, r: 4, h: .85 }, { l } = ocen([g, b, g, b], { v0: 16, pompuje: true }); ok("pętla ma pełną ścianę na sklejeniu", l.petla && bl(L.sciana(l.S.at(-1), 1.5).h, .85, .02) && l.els[3].za === 2.5 && paliki(l).every(p => p.s >= 0 && p.s <= l.dlug + 1e-6));
+}
+{ // 12. paliki nie stoją jeden na drugim, CSV kompletne
+  const { l } = ocen([pr(7.3), L.dobierzStolik(6), pr(6), { typ: "garby", n: 3, dl: 3.4, h: .3 }, pr(6), L.dobierzBande(6), pr(8)]), P = paliki(l); let mn = 9; for (let i = 0; i < l.els.length; i++) { const Q = P.filter(p => p.el === i); for (let j = 1; j < Q.length; j++) mn = Math.min(mn, Q[j].d - Q[j - 1].d); }
+  ok("12 odstęp palików", mn >= .149 && P.every((p, i) => p.nr === i && (!i || p.s >= P[i - 1].s)) && csvPalikow(l).split("\n").length === P.length + 1, `najmniej ${mn.toFixed(2)} m`);
+}
 console.log(zle ? `\n${zle} BŁĘDÓW` : "\nWszystko przechodzi"); process.exit(zle ? 1 : 0);

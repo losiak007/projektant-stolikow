@@ -1,12 +1,3 @@
----
-name: lesne-sciezki-stoliki
-description: "Kontekst projektu - stowarzyszenie Leśne Ścieżki buduje stoliki MTB, narzędzie index.html do ich projektowania"
-metadata: 
-  node_type: memory
-  type: project
-  originSessionId: 2ccfdad3-adad-4e54-8694-cb2f0c1d52aa
----
-
 Tomek działa w stowarzyszeniu (Leśne Ścieżki), które buduje stoliki (tabletopy) i trasy rowerowe. Cel: projektować łagodne, "family friendly" skocznie. Rozmawia po polsku, luźnym tonem.
 
 `index.html` w tym katalogu to interaktywny projektant stolików (suwaki: prędkość + kąt wybicia). Model fizyczny oparty o konkretne źródła, których należy się trzymać przy zmianach:
@@ -19,7 +10,7 @@ Ważne (uwaga z 2026-07-06): prosty skośny zeskok NIE działa w modelu — para
 
 v8.4 (2026-07-07 rano): presety rowerów z realnych geometrii Specialized (Tomek jeździ na Specialized — wspomniał Stumpjumper/Epic/Enduro i serię P): BMX 0,98 / P.3 1,06 / Epic M 1,18 / Stumpjumper S3 1,21 / Enduro S4 1,27; zakres 0,95–1,35 (S6=1,322). Źródła: Vital MTB + enduro-mtb (geometrygeeks bywa zepsute — nie ufać bez drugiego źródła!).
 
-STAN NA 2026-07-06 wieczór (Tomek poszedł spać, jutro kontynuujemy): v8.3 live na stoliki.pages.dev, repo zsynchronizowane (commit 3220f49). Piaskownica po przebudowie na parametryzację budowlańca — kierunkowo zaakceptowana. NA JUTRO wg Tomka: (1) redesign wizualny całości (odkładany wielokrotnie, "wygląda do kitu" — to będzie duży temat; robić przez plan mode + agenta), (2) dalsze dopracowanie piaskownicy po jego testach, (3) backlog: constant-EFH (BASE-Bf), prędkość w linii hopek, step-up/down/hip. Kontekst sieciowy: DNS w domu naprawiony (router 1.1.1.1/8.8.8.8), Private Relay wyłączony, Mac może wymagać restartu (zawieszający się mDNSResponder).
+STAN NA 2026-07-06 wieczór: v8.3 live na stoliki.pages.dev, repo zsynchronizowane (commit 3220f49). Piaskownica po przebudowie na parametryzację budowlańca — kierunkowo zaakceptowana. NA JUTRO wg Tomka: (1) redesign wizualny całości (odkładany wielokrotnie, "wygląda do kitu" — to będzie duży temat; robić przez plan mode + agenta), (2) dalsze dopracowanie piaskownicy po jego testach, (3) backlog: constant-EFH (BASE-Bf), prędkość w linii hopek, step-up/down/hip.
 
 ROZSTRZYGNIĘCIE ws. 50″ łaty (2026-07-06, agent-śledczy, cytaty ze źródła): łata 50″ u Trailism to przyrząd KONTROLNY na budowę ("Radius of tranny arc AT THE LIP using a 50 inch edge"), nie parametr projektowy. Klucz: na okręgu każda cięciwa daje ten sam R (ich tabela: 50″/2,38″ i 96″/9″ → oba R=132,5″ — dwa wiersze są dowodem). Krótka łata: (1) na klotoidzie mierzy LOKALNY promień przy lipie (pełna cięciwa dałaby bezsensowną średnią), (2) 50″≈rozstaw kół → mierzy kąt "oczami roweru" ("use straight edge near wheelbase length"), (3) zwykła poziomica 48″, kontrola odcinkami podczas klepania. PROJEKT = długość/wysokość/ugięcie całej ściany (parametryzacja Tomka, została); łata = zakładka Pomiar szablonem (QC zbudowanego). Błąd dnia: użycie przyrządu QC jako suwaka projektowego.
 
@@ -27,7 +18,7 @@ v8.3 (2026-07-06): Tomek wskazał Cutlaps Kicker Calculator jako wzorzec prezent
 
 v8.2 (2026-07-06, NAJWAŻNIEJSZA LEKCJA UX projektu): budowlaniec parametryzuje wybicie jako DŁUGOŚĆ (taśma po prostej podstawa→lipa) + WYSOKOŚĆ LIPY + UGIĘCIE całego najazdu pod tą prostą (0=deska, więcej=ostrzej). NIE promień, NIE kąt (kąt to wynik!), NIE łata. Piaskownica przebudowana na te suwaki (θ_lipy=α+γ, wejście=α−γ; γ=α → styczne). Werdykty 🥄 podcina grunt / 🪜 próg na wejściu / 📏 deska. Łata została TYLKO w zakładce Pomiar szablonem. Nie wracać do parametryzacji promieniem/kątem w kontekstach budowlanych.
 
-v8 (2026-07-06, koncept Tomka: "piaskownica z werdyktem" — wybrany przez AskUserQuestion): zakładka 🎓 Jak to działa. Pełny opis w docs/design-notes.md (commit e0e5202). Kluczowe: własny uproszczony model (łuk z szablonu R=h/2+c²/8h), rower z presetami wheelbase na łuku, czerwona cięciwa kół vs zielona styczna, 15 reguł werdyktów PL, pasek zmian. Preview lokalny na porcie 8653 (8642 zajęte przez inny czat). Przy okazji: naprawiony DNS w domu Tomka (router UniFi, ISP VSPACE — DNS dostawcy padł; w UniFi WAN wyłączone Auto DNS Server, wpisane 1.1.1.1/8.8.8.8; na Macu potem trzeba było sudo killall -HUP mDNSResponder bo resolver się zawiesił — umie się zawiesić ponownie, objaw: nslookup działa, node dns.lookup ENOTFOUND; docelowo restart Maca). Drugi winowajca "Safari wisi, Chrome śmiga" na Macu I iPhonie: iCloud Private Relay (Safari-only, przez serwery Apple) — po wyłączeniu działa; Chrome ma własny DoH i relay go nie dotyczy. Sieć zweryfikowana warstwowo: brak przechwytywania portu 53 przez ISP, 15/15 zapytań do 1.1.1.1 i routera.
+v8 (2026-07-06, koncept Tomka: "piaskownica z werdyktem" — wybrany przez AskUserQuestion): zakładka 🎓 Jak to działa. Pełny opis w docs/design-notes.md (commit e0e5202). Kluczowe: własny uproszczony model (łuk z szablonu R=h/2+c²/8h), rower z presetami wheelbase na łuku, czerwona cięciwa kół vs zielona styczna, 15 reguł werdyktów PL, pasek zmian. Preview lokalny na porcie 8653 (8642 zajęte przez inny czat).
 
 v7 (2026-07-06, plan zatwierdzony): 4 zakładki narzędzi (.tools-nav, sekcje .tool-pane tp-*; UWAGA: hidden przegrywa z inline display — jest reguła .tool-pane[hidden]{display:none!important}): Projekt skoczni / Wybicie (kicker, tryb prędkość najazdu LUB na lipie — Trailism wymiaruje na lipie, my najazdu) / Symulator lotu (prędkość na lipie+kąt+wysokość lipy; opór wg modelu Desmos Trailism m=91,2, kv=0,2205, kh=0,3216, całkowanie per-osiowe) / Pomiar szablonem (R=h/2+c²/8h, łata 50″; klasyfikacja Cutlaps). Boost/squash = ±prędkość na lipie (+3 mph/−5 mph, Trailism rys. "Ramps on 10% slope") — w głównym widoku i symulatorze. Kotwice selfeval 7–9: tabela Trailism zgodna do 0,01 ft (lot/boost/squash/r_min), opór −1,8% @40 km/h. Tabela "Ramp heights" z rysunku Trailism to liniowa reguła h=R·θ/90 — pominięta świadomie.
 
@@ -49,5 +40,5 @@ Podgląd: `.claude/launch.json` serwuje `public/` przez `npx http-server` na por
 
 Hosting/deploy (stan z 2026-07-06):
 - Plik strony przeniesiony do `public/index.html`; repo: https://github.com/losiak007/projektant-stolikow (gh CLI zalogowany jako losiak007).
-- Cloudflare Pages, projekt `stoliki`, konto tomek@byss.pl (ID 9045a9a8528a65cfe254ed188a07dba8); deploy: `npx wrangler deploy`... NIE — `npx wrangler pages deploy` (config `wrangler.jsonc` z `pages_build_output_dir`). Live: https://stoliki.pages.dev.
-- Konto Cloudflare NIE ma żadnych stref DNS; byss.pl stoi w Google Cloud DNS. DECYZJA TOMKA (2026-07-06): strona ma być TYLKO na https://stoliki.pages.dev — nie kombinować z byss.pl ani żadną custom domain (custom domain stoliki.byss.pl została usunięta z projektu Pages). Nie proponować tego ponownie.
+- Cloudflare Pages, projekt `stoliki`; deploy: `npx wrangler deploy`... NIE — `npx wrangler pages deploy` (config `wrangler.jsonc` z `pages_build_output_dir`). Live: https://stoliki.pages.dev.
+- DECYZJA TOMKA (2026-07-06): strona ma być TYLKO na https://stoliki.pages.dev, bez żadnej własnej domeny. Nie proponować tego ponownie.

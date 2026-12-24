@@ -184,7 +184,7 @@ export class Scena {
   // rider na bandzie jedzie tam, gdzie ściana pasuje do jego pochylenia
   naBandzie(p, v) {
     if (!p.beta) return { u: 0, h: 0, b: 0 };
-    const b = Math.min(pochylenie(v, p.R), p.beta); return { u: p.strona * BANDA.rt * Math.sin(b) * p.wsp, h: BANDA.rt * (1 - Math.cos(b)) * p.wsp, b };
+    const b = Math.min(pochylenie(v, p.Rw), p.beta); return { u: p.strona * BANDA.rt * Math.sin(b) * p.wsp, h: BANDA.rt * (1 - Math.cos(b)) * p.wsp, b };
   }
   pasPredkosci(l, pr) {
     const wLocie = s => pr.loty.some(L => s > L.s0 + 0.02 && s < L.s1 - 0.02), pk = []; let przerwa = true, ost = -9;

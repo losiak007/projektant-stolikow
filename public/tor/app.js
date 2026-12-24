@@ -7,9 +7,9 @@ const esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 /* ---------- stan ---------- */
 let proj, teren, zazn = null, linia, prz, wer, hist = [], scena = null, widok = "skos";
 const WZORY = {
-  rodzinna: { t: "Linia rodzinna", o: "Dwa stoliki, garby i banda na łagodnym spadku", v0: 12, spadek: 7, kier: 45, plan: [["prosta", 14], ["stolik"], ["prosta", 10], ["garby", 3, 3.4, 0.3], ["prosta", 5], ["banda", 90], ["prosta", 8], ["stolik"], ["prosta", 10]] },
+  rodzinna: { t: "Linia rodzinna", o: "Dwa stoliki, garby i banda na łagodnym spadku", v0: 12, spadek: 6, kier: 45, plan: [["prosta", 14], ["stolik"], ["prosta", 10], ["garby", 3, 3.6, 0.25], ["prosta", 5], ["banda", 90], ["prosta", 8], ["stolik"], ["prosta", 10]] },
   hopka: { t: "Jedna hopka", o: "Dojazd, stolik i wybieg", v0: 18, spadek: 3, plan: [["prosta", 10], ["stolik"], ["prosta", 10]] },
-  pump: { t: "Pump track, owal", o: "Garby i dwie bandy 180°, zamknięta pętla", v0: 15, spadek: 0, pompuje: true, rowno: true, plan: [["garby", 4, 3, 0.3], ["banda", 180, 3, 0.85], ["garby", 4, 3, 0.3], ["banda", 180, 3, 0.85]] },
+  pump: { t: "Pump track, owal", o: "Garby i dwie bandy 180°, zamknięta pętla", v0: 16, spadek: 0, pompuje: true, rowno: true, plan: [["garby", 4, 3, 0.25], ["banda", 180, 4, 0.85], ["garby", 4, 3, 0.25], ["banda", 180, 4, 0.85]] },
 };
 const predkosci = (p, t, od = p.elementy.length) => {            // prędkości na końcu elementu nr od-1
   if (!od) return L.RIDERZY.map(r => p.v0 / 3.6 * r.start);
@@ -21,9 +21,8 @@ function zrob(p, t, typ, i, arg = {}) {
   if (typ === "prosta") return { typ, dl: arg.dl ?? 6 };
   if (typ === "garby") return { typ, n: arg.n ?? 3, dl: arg.dl ?? 3.2, h: arg.h ?? 0.3 };
   if (typ === "banda") { const b = L.dobierzBande(v, arg.kat ?? 90); return arg.r ? { ...b, r: arg.r, h: arg.h } : b; }
-  return L.dobierzStolik(v * 1.05, arg.strom ?? "lagodna", spadekPrzy(p, t, i));
+  return L.dobierzWLinii({ ...p, elementy: [...p.elementy.slice(0, i), { typ: "prosta", dl: 6 }, ...p.elementy.slice(i)] }, t, i, arg.strom ?? "lagodna").e;
 }
-function spadekPrzy(p, t, i) { const q = { ...p, elementy: [...p.elementy.slice(0, i), { typ: "prosta", dl: 6 }] }, l = L.zbuduj(q, t); return Math.max(-0.12, Math.min(0.15, l.els[i].spadek)); }
 function zWzoru(id) {
   const w = WZORY[id], lid = teren?.typ === "lidar", t = lid ? teren : terenPlaski(w.spadek, w.kier || 0);
   const p = { v: 1, nazwa: w.t, v0: w.v0, szer: 1.5, pompuje: !!w.pompuje, rowno: !!w.rowno, start: { x: 0, z: 0, kat: 0 }, teren: lid ? proj.teren : { typ: "plaski", spadek: w.spadek, kier: w.kier || 0 }, elementy: [] };
@@ -39,25 +38,36 @@ const koduj = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.str
 const odkoduj = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0))));
 // link może przyjść od kogokolwiek: bierzemy tylko znane pola i liczby w sensownych granicach
 function oczysc(o) {
+  if (!Array.isArray(o?.elementy)) throw new Error("brak elementów");
   const l = (v, a, b, d) => Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d, p = { v: 1, nazwa: String(o.nazwa ?? "").slice(0, 60), v0: l(o.v0, 3, 45, 12), szer: l(o.szer, 0.8, 4, 1.5), pompuje: !!o.pompuje, rowno: !!o.rowno, start: { x: l(o.start?.x, -500, 500, 0), z: l(o.start?.z, -500, 500, 0), kat: l(o.start?.kat, -720, 720, 0) } };
   p.teren = o.teren?.typ === "lidar" ? { typ: "lidar", lat: l(o.teren.lat, 48, 55, 53.4), lon: l(o.teren.lon, 14, 25, 14.5), orto: !!o.teren.orto } : { typ: "plaski", spadek: l(o.teren?.spadek, -15, 15, 0), kier: l(o.teren?.kier, -360, 360, 0) };
-  p.elementy = (Array.isArray(o.elementy) ? o.elementy : []).slice(0, 60).map(e => {
-    const w = e.typ === "stolik" ? { typ: "stolik", dl: l(e.dl, 1, 7, 2.5), h: l(e.h, 0.2, 2.5, 0.6), ug: l(e.ug, 0, 0.8, 0.1), blat: l(e.blat, 1, 12, 2) }
-      : e.typ === "garby" ? { typ: "garby", n: Math.round(l(e.n, 1, 15, 3)), dl: l(e.dl, 1.5, 8, 3), h: l(e.h, 0.1, 1, 0.3) }
-      : e.typ === "banda" ? { typ: "banda", kat: l(e.kat, -270, 270, 90) || 90, r: l(e.r, 1.8, 20, 4), h: l(e.h, 0.1, 1.5, 0.7) } : { typ: "prosta", dl: l(e.dl, 0.5, 100, 6) };
-    if (e.vZm) w.vZm = l(e.vZm, 3, 60, 20); return w;
-  });
+  p.elementy = o.elementy.filter(e => e && typeof e === "object").slice(0, 60).map(L.przytnij);
   return p;
 }
 
 /* ---------- przeliczenie ---------- */
-let zapis = 0;
+let zapis = 0, cudzy = false;        // cudzy: otwarty link albo awaryjny podgląd; nie zapisujemy, dopóki ktoś czegoś nie zmieni
+const czytaj = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const odlozMoj = () => {              // poprzedni projekt idzie na listę „Wcześniejsze”, żeby link go nie nadpisał
+  const m = czytaj("tor-projekt", null); if (!m?.elementy) return; const s = JSON.stringify(m);
+  localStorage.setItem("tor-wczesniejsze", JSON.stringify([{ kiedy: Date.now(), p: m }, ...czytaj("tor-wczesniejsze", []).filter(q => JSON.stringify(q.p) !== s)].slice(0, 10)));
+};
+function zapisz() {
+  clearTimeout(zapis); zapis = 0;
+  try {
+    if (cudzy) { odlozMoj(); cudzy = false; }
+    localStorage.setItem("tor-projekt", JSON.stringify(proj));
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);   // od teraz odświeżenie wczytuje zmiany, nie link
+  } catch { /* prywatne okno albo pełna pamięć */ }
+}
+addEventListener("pagehide", () => zapis && zapisz());
+addEventListener("hashchange", () => /^#p=/.test(location.hash) && location.reload());
 function przelicz({ historia = true, adres = true } = {}) {
-  linia = L.zbuduj(proj, teren); linia.pompuje = proj.pompuje; prz = L.przejazdy(linia, proj); wer = linia.els.map((_, i) => L.werdykt(linia, prz, i));
+  linia = L.zbuduj(proj, teren); prz = L.przejazdy(linia, proj); wer = linia.els.map((_, i) => L.werdykt(linia, prz, i));
   if (zazn != null && zazn >= proj.elementy.length) zazn = proj.elementy.length ? proj.elementy.length - 1 : null;
   scena?.pokaz(linia, prz, wer, zazn); rysujTor(); panel();
   if (historia) { const s = JSON.stringify(proj); if (hist[hist.length - 1] !== s) { hist.push(s); if (hist.length > 80) hist.shift(); } $("b-cofnij").disabled = hist.length < 2; }
-  if (adres) { clearTimeout(zapis); zapis = setTimeout(() => { try { localStorage.setItem("tor-projekt", JSON.stringify(proj)); } catch { /* prywatne okno */ } }, 300); }
+  if (adres) { clearTimeout(zapis); zapis = setTimeout(zapisz, 300); }
 }
 function rysujTor() {
   const b = $("tor"), sx = b.scrollLeft, r = R.rozwiniety(linia, prz, wer, zazn, b.clientWidth - 2, b.clientHeight - 14); b.innerHTML = r.html; b.scrollLeft = sx; b._r = r;
@@ -70,10 +80,10 @@ function kom(t, ms = 3500) { const k = $("kom"); k.textContent = t; k.hidden = !
 
 /* ---------- panel ---------- */
 const POLA = {
-  prosta: [["dl", "Długość", 1, "m", 0.5, 60, 0.5, 1]],
-  stolik: [["dl", "Długość najazdu", 1, "m", 1, 7, 0.05, 2, "Taśma po prostej od podstawy do lipy"], ["h", "Wysokość lipy", 1, "m", 0.2, 2.5, 0.05, 2], ["ug", "Ugięcie", 100, "cm", 0, 0.8, 0.01, 0, "Prześwit pod taśmą w najgłębszym miejscu. 0 to deska"], ["blat", "Długość blatu", 1, "m", 1, 12, 0.1, 2]],
-  garby: [["n", "Ile garbów", 1, "szt.", 1, 15, 1, 0], ["dl", "Od szczytu do szczytu", 1, "m", 1.5, 8, 0.1, 2], ["h", "Wysokość", 1, "m", 0.1, 1, 0.05, 2]],
-  banda: [["kat", "Skręt", 1, "°", -270, 270, 15, 0, "Plus w prawo, minus w lewo"], ["r", "Promień linii przejazdu", 1, "m", 1.8, 20, 0.5, 2], ["h", "Wysokość ściany", 1, "m", 0.1, 1.5, 0.05, 2]],
+  prosta: [["dl", "Długość", 1, "m", ...L.LIMITY.prosta.dl, 0.5, 1]],
+  stolik: [["dl", "Długość najazdu", 1, "m", ...L.LIMITY.stolik.dl, 0.05, 2, "Taśma po prostej od podstawy do lipy"], ["h", "Wysokość lipy", 1, "m", ...L.LIMITY.stolik.h, 0.05, 2], ["ug", "Ugięcie", 100, "cm", ...L.LIMITY.stolik.ug, 0.01, 0, "Prześwit pod taśmą w najgłębszym miejscu. 0 to deska"], ["blat", "Długość blatu", 1, "m", ...L.LIMITY.stolik.blat, 0.1, 2]],
+  garby: [["n", "Ile garbów", 1, "szt.", ...L.LIMITY.garby.n, 1, 0], ["dl", "Od szczytu do szczytu", 1, "m", ...L.LIMITY.garby.dl, 0.1, 2], ["h", "Wysokość", 1, "m", ...L.LIMITY.garby.h, 0.05, 2]],
+  banda: [["kat", "Skręt", 1, "°", ...L.LIMITY.banda.kat, 15, 0, "Plus w prawo, minus w lewo"], ["r", "Promień linii przejazdu", 1, "m", ...L.LIMITY.banda.r, 0.5, 2], ["h", "Wysokość ściany", 1, "m", ...L.LIMITY.banda.h, 0.05, 2]],
 };
 const pole = (id, naz, j, wart, hint = "") => `<div class="pole"><label for="${id}">${naz}${j ? `, ${j}` : ""}</label><button data-kr="-1" data-f="${id}" aria-label="${naz}: mniej">−</button><input id="${id}" inputmode="decimal" value="${wart}"><button data-kr="1" data-f="${id}" aria-label="${naz}: więcej">+</button>${hint ? `<span class="hint">${hint}</span>` : ""}</div>`;
 const STAN = ["Mieści się w założeniach modelu", "Uwaga", "Do poprawy"];
@@ -93,6 +103,7 @@ function panelLinii() {
     + `<p><label><input type="checkbox" id="g-rowno" ${proj.rowno ? "checked" : ""}> Wyrównaj teren pod całą linią <span class="hint">(płyta pod pump track)</span></label></p>`
     + fakty([["Długość", `${n1(linia.dlug, 0)} m`], [sp >= 0 ? "Spadek od startu do mety" : "Podjazd od startu do mety", `${n1(Math.abs(sp), 1)} m`], ["Ubita ziemia w nasypach", `${Math.round(na * 0.75)}–${Math.ceil(na * 1.25)} m³`], ["Wykop", `ok. ${n1(wy, 0)} m³`], ...(petla ? [["Do domknięcia pętli brakuje", dk < 0.1 ? "nic, domknięta" : `${n1(dk, 1)} m`]] : [])])
     + (teren.typ === "lidar" ? `<div class="rz"><button data-a="miejsce">Znajdź miejsce na tym terenie</button></div>` : "")
+    + (linia.els.length ? `<div class="rz"><button data-a="csv">Pobierz paliki (CSV)</button></div>` : "")
     + `<p class="uwaga">Prędkości to szacunek: toczenia opon po ziemi nikt porządnie nie zmierzył. Zmierz przejazd licznikiem i wpisz go w elemencie, zanim zamówisz koparkę.</p><p class="uwaga"><a href="../">Stary projektant jednej hopki</a></p>`;
 }
 function panelElementu(i) {
@@ -102,10 +113,10 @@ function panelElementu(i) {
     leg = `<div class="leg">${loty.map((q, j) => `<span><b style="background:var(--v${j})"></b>${L.RIDERZY[j].nazwa}${q ? (q.poza ? ": za linię" : `: ${n1(q.x, 1)} m`) : ": nie wjedzie"}</span>`).join("")}</div>`;
     dob = `<div class="dob" role="group" aria-label="Dobierz wymiary do prędkości"><button data-dob="lagodna">Dobierz: łagodna</button><button data-dob="srednia">średnia</button><button data-dob="stroma">stroma</button></div><p class="uwaga" style="margin-top:4px">Liczy wymiary pod szybkiego ridera z zapasem 5%, żeby wolniejsi siadali na blacie.</p>`;
     const H = Math.max(...loty.filter(q => q && !q.poza).map(q => q.efh), 0);
-    f.push(["Kąt lipy (wynik)", `${st(k.th)}°`], ["Rower wybija się pod kątem", `${st(k.thE)}°`], ["Promień najazdu", `${n1(k.R, 1)} m`], ["Hopka zrobiona na", `ok. ${Math.round(L.kmh(k.vProj))} km/h`], ["Najtwardsze lądowanie", `jak z ${n1(H, 1)} m`]);
+    const kon = L.kontrola(linia, o); f.push(["Kąt lipy od gruntu (wynik)", `${st(k.th)}°`], ...(st(kon.kat) !== st(k.th) ? [["Kąt lipy na poziomicy", `${st(kon.kat)}°`]] : []), ["Rower wybija się pod kątem", `${st(k.thE)}°`], ["Promień najazdu", `${n1(k.R, 1)} m`], ["Hopka zrobiona na", `ok. ${Math.round(L.kmh(k.vProj))} km/h`], ["Najtwardsze lądowanie", `jak z ${n1(H, 1)} m`]);
   } else if (e.typ === "garby") { rys = R.rysunekGarbow(e); f.push(["Proporcja długość : wysokość", `${n1(e.dl / e.h, 0)} : 1`], ["Długość razem", `${n1(o.dlug, 1)} m`]); }
   else if (e.typ === "banda") {
-    rys = R.rysunekBandy(e, o, proj.szer); f.push(["Ściana (wynik)", `${st(o.beta)}°`], ["Nie wymaga przyczepności przy", `ok. ${Math.round(L.kmh(Math.sqrt(9.81 * e.r * Math.tan(o.beta))))} km/h`], ["Na śliskim trzyma do", `ok. ${Math.min(60, Math.round(L.kmh(L.vMaxBandy(e.r, o.beta, 0.2))))} km/h`], ["Długość po łuku", `${n1(o.dlug, 1)} m`]);
+    rys = R.rysunekBandy(e, o, proj.szer); f.push(["Ściana (wynik)", `${st(o.beta)}°`], ["Nie wymaga przyczepności przy", `ok. ${Math.round(L.kmh(Math.sqrt(9.81 * e.r * Math.tan(o.beta))))} km/h`], ["Na śliskim trzyma do", `ok. ${Math.min(60, Math.round(L.kmh(L.vMaxBandy(e.r, o.beta, 0.2))))} km/h`], ["Długość po łuku", `${n1(o.dlug, 1)} m`], ["Ściana zaczyna się przed łukiem", o.przed ? `${n1(o.przed, 1)} m` : "nie, brak miejsca"]);
     dob = `<div class="dob"><button data-dob="banda">Dobierz do prędkości</button><button data-dob="odwroc">Skręć w drugą stronę</button></div>`;
   } else f.push(["Grunt", Math.abs(o.spadek) < 0.005 ? "równy" : `${o.spadek > 0 ? "opada" : "wznosi się"} ${n1(Math.abs(o.spadek) * 100, 0)}%`]);
   if (e.typ !== "prosta") f.push(["Ziemia w nasypie", `ok. ${n1(L.ziemia(linia)[i].nasyp, 1)} m³`]);
@@ -118,12 +129,16 @@ function panelElementu(i) {
 function ustawPole(id, wart) {                                  // wart: liczba w jednostkach pola, null = wyczyść
   const [g, k] = [id.slice(0, 1), id.slice(2)];
   if (g === "g") { if (wart == null) return panel(); proj[k] = k === "v0" ? Math.min(45, Math.max(3, wart)) : Math.min(4, Math.max(0.8, wart)); return przelicz(); }
-  const e = proj.elementy[zazn];
+  const e = proj.elementy[zazn], stare = { ...e };
   if (k === "vZm") { if (wart) e.vZm = Math.min(60, Math.max(3, Math.round(wart))); else delete e.vZm; return przelicz(); }
   const f = POLA[e.typ].find(q => q[0] === k); if (wart == null) return panel();
-  let v = Math.min(f[5], Math.max(f[4], wart / f[2])); if (k === "n") v = Math.round(v); if (k === "kat" && Math.abs(v) < 10) v = e.kat > 0 ? -15 : 15;
-  e[k] = Math.round(v * 1000) / 1000;
-  if (e.typ === "stolik") { e.h = Math.min(e.h, Math.floor(e.dl * 0.6 * 100) / 100); e.ug = Math.min(e.ug, Math.floor(L.najazd(e.dl, e.h, 9).ugMax * 100) / 100); if (k === "ug" && v > e.ug + 1e-6) kom(`Przy tej długości i wysokości więcej niż ${Math.round(e.ug * 100)} cm ugięcia już podcina ziemię.`); }
+  let v = Math.min(f[5], Math.max(f[4], wart / f[2])); if (k === "kat" && Math.abs(v) < 15) v = (Math.sign(v) || Math.sign(e.kat)) * 15;
+  const n = L.przytnij({ ...e, [k]: v }); Object.assign(e, n);
+  if (e.typ === "stolik") {
+    if (k === "ug" && v > n.ug + 1e-6) kom(`Przy tej długości i wysokości więcej niż ${Math.round(n.ug * 100)} cm ugięcia już podcina ziemię.`);
+    else if (k === "h" && v > n.h + 1e-6) kom(`Przy najeździe ${n1(n.dl)} m lipa może mieć najwyżej ${n1(n.h)} m.`);
+    else { const zm = [["h", "Wysokość lipy", 1, "m", 2], ["ug", "Ugięcie", 100, "cm", 0]].filter(([q]) => q !== k && Math.abs(stare[q] - n[q]) > 1e-6).map(([q, t, m, j, d]) => `${t}: ${n1(stare[q] * m, d)} → ${n1(n[q] * m, d)} ${j}`); if (zm.length) kom(`Zmieniło się też, bo inaczej najazd podcina ziemię. ${zm.join(", ")}.`, 7000); }
+  }
   przelicz();
 }
 const liczba = t => { const v = parseFloat(String(t).replace(",", ".").replace("−", "-")); return Number.isFinite(v) ? v : null; };
@@ -140,11 +155,16 @@ $("panel").addEventListener("click", ev => {
   if (d.f) return krok(d.f, +d.kr);
   if (d.dob) {
     const e = E[zazn]; if (d.dob === "odwroc") e.kat = -e.kat;
-    else { const v = wer[zazn].v, vm = [v[2], v[1], v[0]].find(Number.isFinite) || proj.v0 / 3.6; const n = d.dob === "banda" ? L.dobierzBande(v ? vm : 5, e.kat) : L.dobierzStolik(vm * 1.05, d.dob, spadekPrzy(proj, teren, zazn)); E[zazn] = { ...n, ...(e.vZm ? { vZm: e.vZm } : {}) }; }
+    else if (d.dob === "banda") { const v = wer[zazn].v, vm = [v[2], v[1], v[0]].find(Number.isFinite) || proj.v0 / 3.6; E[zazn] = { ...L.dobierzBande(vm, e.kat), ...(e.vZm ? { vZm: e.vZm } : {}) }; }
+    else {
+      const w = L.dobierzWLinii(proj, teren, zazn, d.dob); E[zazn] = w.e;
+      if (w.w.poziom) kom(`Nie znalazłem tu hopki bez uwag. Zostaje: ${w.w.zdanie}`, 9000); else if (w.zmiana) kom(`Zmieniłem hopkę (lipa ${w.kat}°), bo przy zwykłej wersji ktoś z trójki miałby kłopot.`, 7000);
+    }
     return przelicz();
   }
   if (d.a === "miejsce") { const m = miejsce(proj, teren); if (!m) return kom("Linia nie mieści się na tym kawałku terenu. Skróć ją."); proj.start = m; przelicz(); return ustawWidok("skos"); }
   if (d.a === "linia") { wybierz(null); if (widok !== "siodlo") ustawWidok(widok); return; } if (d.a === "usun") { E.splice(zazn, 1); zazn = E.length ? Math.min(zazn, E.length - 1) : null; return przelicz(); }
+  if (d.a === "csv") return pobierzPaliki();
   const c = zazn + (d.a === "lewo" ? -1 : 1); if (d.a && E[c]) { [E[zazn], E[c]] = [E[c], E[zazn]]; zazn = c; przelicz(); }
 });
 
@@ -195,10 +215,24 @@ $("t-plaski").onclick = () => { const s = Math.min(15, Math.max(-15, liczba($("t
 /* ---------- góra ---------- */
 $("nazwa").onchange = ev => { proj.nazwa = ev.target.value.trim(); przelicz(); };
 $("wzory").innerHTML = Object.entries(WZORY).map(([k, w]) => `<button type="button" data-wz="${k}">${w.t}<small>${w.o}</small></button>`).join("");
-$("b-wzory").onclick = () => $("d-wzory").showModal();
+$("b-wzory").onclick = () => {
+  const w = czytaj("tor-wczesniejsze", []); $("wczesniejsze").innerHTML = w.length ? `<h3>Wcześniejsze projekty</h3>` + w.map((q, i) => `<button type="button" data-wcz="${i}">${esc(q.p?.nazwa || "Bez nazwy")}<small>${new Date(q.kiedy).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}</small></button>`).join("") : ""; $("d-wzory").showModal();
+};
+$("wczesniejsze").onclick = async ev => {
+  const i = ev.target.closest("button")?.dataset.wcz, q = i != null && czytaj("tor-wczesniejsze", [])[i]; if (!q) return;
+  try { const o = oczysc(q.p), t = await dajTeren(o.teren); cudzy = true; proj = o; teren = t; zazn = null; $("nazwa").value = proj.nazwa; przelicz(); orto(); ustawWidok("skos"); $("d-wzory").close(); } catch (e) { $("d-wzory").close(); kom(`Nie otworzę tego projektu. ${e.message}`, 6000); }
+};
 $("wzory").onclick = ev => { const k = ev.target.closest("button")?.dataset.wz; if (!k) return; [proj, teren] = zWzoru(k); zazn = null; $("nazwa").value = proj.nazwa; przelicz(); orto(); ustawWidok("skos"); $("d-wzory").close(); };
 $("b-cofnij").onclick = cofnij;
-async function cofnij() { if (hist.length < 2) return; hist.pop(); const b = JSON.stringify(proj.teren); proj = JSON.parse(hist[hist.length - 1]); if (JSON.stringify(proj.teren) !== b) { teren = await dajTeren(proj.teren); orto(); } $("nazwa").value = proj.nazwa; przelicz({ historia: false }); $("b-cofnij").disabled = hist.length < 2; }
+async function cofnij() {
+  if (hist.length < 2) return; $("b-cofnij").disabled = true; const o = JSON.parse(hist[hist.length - 2]);
+  if (JSON.stringify(proj.teren) !== JSON.stringify(o.teren)) { try { teren = await dajTeren(o.teren); } catch (e) { $("b-cofnij").disabled = false; return kom(`Nie cofnę zmiany terenu. ${e.message}`, 6000); } proj = o; orto(); } else proj = o;
+  hist.pop(); $("nazwa").value = proj.nazwa; przelicz({ historia: false }); $("b-cofnij").disabled = hist.length < 2;
+}
+function pobierzPaliki() {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([R.csvPalikow(linia)], { type: "text/csv" })); a.download = `paliki-${(proj.nazwa || "linia").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-")}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  if (wer.some(w => w.poziom === 2)) kom("Pobrane, ale model zgłasza błędy do poprawy. Nie tycz jeszcze tej linii.", 7000);
+}
 addEventListener("keydown", ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key === "z" && !/INPUT/.test(ev.target.tagName)) { ev.preventDefault(); cofnij(); } });
 $("b-link").onclick = async () => { const u = location.href.split("#")[0] + "#p=" + koduj(proj); try { await navigator.clipboard.writeText(u); kom("Link skopiowany. Kto go otworzy, zobaczy tę linię."); } catch { prompt("Skopiuj link:", u); } };
 const przygotujArkusz = () => $("arkusz").innerHTML = R.arkusz(linia, proj, prz, wer);
@@ -208,8 +242,13 @@ $("b-druk").onclick = () => { przygotujArkusz(); print(); }; addEventListener("b
 let raf = 0;
 async function start() {
   let o = null; const m = location.hash.match(/^#p=(.+)$/);
-  try { o = m ? odkoduj(m[1]) : JSON.parse(localStorage.getItem("tor-projekt")); } catch { if (m) kom("Ten link jest uszkodzony. Otwieram przykład.", 6000); }
-  if (o?.elementy) { proj = oczysc(o); try { if (proj.teren.typ === "lidar") kom("Pobieram teren…", 0); teren = await dajTeren(proj.teren); kom("", 0); } catch (e) { kom(`${e.message} Pokazuję na równym.`, 8000); proj.teren = { typ: "plaski", spadek: 0 }; teren = terenPlaski(0); } } else { [proj, teren] = zWzoru("rodzinna"); zazn = 1; }
+  try { if (m) { cudzy = true; o = oczysc(odkoduj(m[1])); } } catch { kom("Ten link jest uszkodzony. Otwieram twój projekt albo przykład.", 6000); }
+  if (!o) try { o = oczysc(czytaj("tor-projekt", null)); } catch { /* pierwszy raz albo zepsuty zapis */ }
+  if (o) {
+    proj = o;
+    try { if (proj.teren.typ === "lidar") kom("Pobieram teren…", 0); teren = await dajTeren(proj.teren); if (proj.teren.typ === "lidar") kom("", 0); }
+    catch (e) { cudzy = true; kom(`${e.message} Pokazuję na równym. Twój zapis z terenem zostaje.`, 9000); proj.teren = { typ: "plaski", spadek: 0 }; teren = terenPlaski(0); }
+  } else { [proj, teren] = zWzoru("rodzinna"); zazn = 1; }
   $("nazwa").value = proj.nazwa;
   try {
     const { Scena } = await import("./scena.js");
@@ -223,7 +262,7 @@ async function start() {
       ciagnijKoniec: () => { proj.start.x = Math.round(proj.start.x * 10) / 10; proj.start.z = Math.round(proj.start.z * 10) / 10; przelicz(); },
     });
   } catch (e) { console.error(e); kom("Ta przeglądarka nie pokaże 3D. Rysunki i arkusz działają.", 0); }
-  przelicz(); orto(); if (zazn != null) scena?.naElement(zazn); else scena?.widok("skos");
+  przelicz({ adres: false }); orto(); if (zazn != null) scena?.naElement(zazn); else scena?.widok("skos");
 }
 new ResizeObserver(() => linia && rysujTor()).observe($("tor"));
 window.__tor = { get stan() { return { proj, linia, prz, wer, scena, teren }; } };

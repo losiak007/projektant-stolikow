@@ -17,6 +17,30 @@ export const RIDERZY = [
 ];
 const RO = 1.225, MU = 0.35, MU_MOKRO = 0.2; // tarcie boczne opony na ziemi [Z] — nikt tego nie zmierzył dla roweru
 
+/* ---------- granice wymiarów: jedne dla pól, „Dobierz” i linków ---------- */
+export const LIMITY = {
+  prosta: { dl: [0.5, 100] },
+  stolik: { dl: [1, 7], h: [0.2, 2.5], ug: [0, 0.8], blat: [1, 12] },
+  garby: { n: [1, 15], dl: [1.5, 8], h: [0.1, 1] },
+  banda: { kat: [-270, 270], r: [1.8, 20], h: [0.1, 1.4] },   // przekrój bandy kończy się na 1,42 m
+};
+const DOMYSLNE = { prosta: { dl: 6 }, stolik: { dl: 2.5, h: 0.6, ug: 0.1, blat: 2 }, garby: { n: 3, dl: 3, h: 0.3 }, banda: { kat: 90, r: 4, h: 0.7 } };
+export function przytnij(e) {
+  const typ = Object.hasOwn(LIMITY, e?.typ) ? e.typ : "prosta", w = { typ };
+  for (const [k, [a, b]] of Object.entries(LIMITY[typ])) {
+    const v = e?.[k] == null || e[k] === "" || !Number.isFinite(+e[k]) ? DOMYSLNE[typ][k] : +e[k];
+    w[k] = Math.round(ogr(v, a, b) * 1000) / 1000;
+  }
+  if (typ === "garby") w.n = Math.round(w.n);
+  if (typ === "banda" && Math.abs(w.kat) < 15) w.kat = (Math.sign(w.kat) || 1) * 15;
+  if (typ === "stolik") {
+    const dol = v => Math.floor(v * 100 + 1e-6) / 100;
+    w.h = Math.min(w.h, dol(w.dl * 0.6)); w.ug = Math.min(w.ug, dol(najazd(w.dl, w.h, 9).ugMax));
+  }
+  if (+e?.vZm > 0) w.vZm = ogr(+e.vZm, 3, 60);
+  return w;
+}
+
 /* ================= STOLIK: wymiary budowlańca → kształt ================= */
 
 // Najazd = łuk styczny do ziemi + prosta rampa. Trzy miary z taśmy wyznaczają go
@@ -58,6 +82,7 @@ export function ksztaltStolika(e) {
   const pts = [[0, 0], ...w.pts.slice(1, -1)];
   const dlug = nj.X + land.endX;
   pts[pts.length - 1] = [dlug, 0];
+  for (let i = 1; i < pts.length - 1;) if (pts[i][0] >= dlug - 1e-6 || pts[i][0] <= pts[i - 1][0]) pts.splice(i, 1); else i++;
   const v0 = Math.hypot(vx, vy);
   return { ...nj, xk, drop, land, pts, dlug, xLipa: nj.X, xKoniecBlatu: nj.X + xk, vx, vLipa: v0, vProj: Math.sqrt(v0 * v0 + 2 * G * nj.h) };
 }
@@ -70,7 +95,7 @@ export const STROMOSC = {
 
 // v = prędkość NAJSZYBSZEGO ridera u podstawy (m/s) z zapasem 5%. Wolniejsi lądują na blacie.
 export function dobierzStolik(v, strom = "lagodna", spadek = 0) {
-  const p = STROMOSC[strom], m = liczSkocznie({ vKmh: ogr(kmh(v), 11, 45), kat: p.kat, g: p.g, drop: 0.2, wb: WB });
+  const p = STROMOSC[strom] ?? strom, m = liczSkocznie({ vKmh: ogr(kmh(v), 11, 45), kat: p.kat, g: p.g, drop: 0.2, wb: WB });
   const h = Math.max(0.3, zaokr(m.H, 0.05)), skala = h / m.H;
   const X = m.takeoff.lip.x * skala, dl = zaokr(Math.hypot(X, h), 0.05);
   const th = p.kat * RAD, al = Math.asin(h / dl), Xz = dl * Math.cos(al);
@@ -87,7 +112,24 @@ export function dobierzStolik(v, strom = "lagodna", spadek = 0) {
   }
   e.blat = Math.round(Math.max(1.2, Math.ceil(xk * 10 - 0.3) / 10) * 100) / 100;
   for (const k of ["dl", "h", "ug"]) e[k] = Math.round(e[k] * 100) / 100;
-  return e;
+  return przytnij(e);
+}
+
+// Dobór w linii: liczy hopkę, pyta werdykt i jeśli ma uwagi, kładzie lipę, aż przestanie.
+// Zwraca najlepszą znalezioną; `zmiana` mówi, że zeszliśmy z wybranej stromości.
+export function dobierzWLinii(proj, teren, i, strom = "lagodna") {
+  const stary = proj.elementy[i], vZm = stary?.vZm ? { vZm: stary.vZm } : {};
+  const z = e => { const q = { ...proj, elementy: proj.elementy.with(i, e) }, l = zbuduj(q, teren); return { l, pr: przejazdy(l, q) }; };
+  const pusty = z({ typ: "prosta", dl: 6, ...vZm }), o = pusty.l.els[i];
+  const vs = pusty.pr.map(p => vNa(pusty.l, p, o.od)), v = [vs[2], vs[1], vs[0]].find(Number.isFinite) || proj.v0 / 3.6;
+  const sp = ogr(o.spadek, -0.12, 0.15), p = STROMOSC[strom]; let naj = null;
+  // drugi obieg: ciaśniejszy łuk (do 1,5 g), czyli niższa lipa przy tym samym kącie
+  szukaj: for (const g of [p.g, 1.5]) for (let kat = p.kat; kat >= 10; kat -= kat > 14 ? 3 : 2) {
+    const e = { ...dobierzStolik(v * 1.05, { kat, g }, sp), ...vZm }, { l, pr } = z(e), w = werdykt(l, pr, i);
+    if (!naj || w.poziom < naj.w.poziom || (w.poziom === naj.w.poziom && w.ile < naj.w.ile)) naj = { e, w, kat: Math.round(l.els[i].ks.th / RAD), zmiana: kat !== p.kat || g !== p.g };
+    if (w.poziom === 0) break szukaj;
+  }
+  return naj;
 }
 
 /* ================= BANDA ================= */
@@ -101,8 +143,8 @@ export const wysokoscBandy = beta => BANDA.rt * (1 - Math.cos(beta)) + BANDA.b *
 export const pochylenie = (v, r) => Math.atan(v * v / (G * r));                    // [F]
 export const vMaxBandy = (r, beta, mu = MU) => { const k = beta + Math.atan(mu); return k > 1.5 ? 99 : Math.sqrt(G * r * Math.tan(k)); };
 export function dobierzBande(v, kat = 90) {
-  const r = Math.max(3, Math.ceil(v * v / G * 2) / 2);
-  return { typ: "banda", kat, r, h: Math.round(ogr(wysokoscBandy(pochylenie(v, r)), 0.3, 1.4) * 20) / 20 };
+  const r = Math.max(3, Math.ceil(v * v * 1.1 / G * 2) / 2);      // zapas 5% prędkości, ok. 1,4 g
+  return przytnij({ typ: "banda", kat, r, h: Math.round(ogr(wysokoscBandy(pochylenie(v, Math.min(r, 20))), 0.3, 1.4) * 20) / 20 });
 }
 
 /* ================= GARBY ================= */
@@ -122,20 +164,22 @@ const DS = 0.05;
 export function zbuduj(proj, teren) {
   const S = [], els = [];
   let s0 = 0, x = proj.start.x, z = proj.start.z, a = proj.start.kat * RAD;
-  const dodaj = (s, x, z, a, dy, el, extra) => S.push({ s, x, z, a, dy, el, beta: 0, R: 0, strona: 0, ...extra });
+  const dodaj = (s, x, z, a, dy, el, extra) => S.push({ s, x, z, a, dy, el, beta: 0, wsp: 0, R: 0, Rw: 0, strona: 0, ...extra });
+  // ostatnia stacja elementu leży dokładnie na jego końcu (inaczej zaokrąglenie gubi pomiar prędkości)
+  const domknij = () => { S[S.length - 1].s = s0; };
   dodaj(0, x, z, a, 0, 0);
   proj.elementy.forEach((e, i) => {
     const o = { i, e, od: s0, x0: x, z0: z, a0: a };
     if (e.typ === "banda") {
       const zn = Math.sign(e.kat) || 1, kat = Math.abs(e.kat) * RAD, L = kat * e.r;
-      const beta = nachylenieBandy(e.h), rampa = Math.min(L * 0.3, 2.5);
+      const beta = nachylenieBandy(e.h);
       const cx = x - zn * e.r * Math.sin(a), cz = z + zn * e.r * Math.cos(a);   // dodatni kąt = w prawo
       const n = Math.max(6, Math.ceil(L / DS));
       for (let k = 1; k <= n; k++) {
-        const l = L * k / n, f = a + zn * l / e.r, t = ogr(Math.min(l, L - l) / rampa, 0, 1), w = t * t * (3 - 2 * t);
-        dodaj(s0 + l, cx + zn * e.r * Math.sin(f), cz - zn * e.r * Math.cos(f), f, 0, i, { beta: beta * w, wsp: w, R: e.r, strona: -zn });
+        const l = L * k / n, f = a + zn * l / e.r;
+        dodaj(s0 + l, cx + zn * e.r * Math.sin(f), cz - zn * e.r * Math.cos(f), f, 0, i, { R: e.r, strona: -zn });
       }
-      a += zn * kat; const q = S[S.length - 1]; x = q.x; z = q.z; s0 += L;
+      a += zn * kat; const q = S[S.length - 1]; x = q.x; z = q.z; s0 += L; domknij();
       Object.assign(o, { dlug: L, beta });
     } else {
       let L, dy, ks = null, pkt = null;
@@ -155,14 +199,17 @@ export function zbuduj(proj, teren) {
         const n = Math.max(1, Math.ceil(L / DS));
         for (let k = 1; k <= n; k++) { const l = L * k / n; dodaj(s0 + l, x + ca * l, z + sa * l, a, dy(l), i); }
       }
-      x += ca * L; z += sa * L; s0 += L;
+      x += ca * L; z += sa * L; s0 += L; domknij();
       Object.assign(o, { dlug: L, ks });
       if (ks) o.sLipa = o.od + ks.xLipa;
     }
     Object.assign(o, { do: s0, x1: x, z1: z, a1: a });
     els.push(o);
   });
+  const petla = els.length > 1 && Math.hypot(x - proj.start.x, z - proj.start.z) < 0.3 && Math.cos(a - proj.start.kat * RAD) > 0.98;
+  scianyBand(S, els, petla ? s0 : 0);
   podloze(S, teren);
+  for (const o of els) o.spadekTerenu = o.dlug > 0 ? (naS(S, o.od).grunt - naS(S, o.do).grunt) / o.dlug : 0;
   if (proj.rowno) {                          // równa płyta: średni poziom gruntu pod linią
     const sr = S.reduce((s, p) => s + p.grunt, 0) / S.length;
     for (const p of S) { p.grunt = sr; p.y = sr + p.dy; }
@@ -170,8 +217,29 @@ export function zbuduj(proj, teren) {
   for (const o of els) {
     const p = naS(S, o.od), k = naS(S, o.do);
     o.spadek = o.dlug > 0 ? (p.grunt - k.grunt) / o.dlug : 0;       // + = w dół
+    o.poza = false;
   }
-  return { S, els, dlug: s0, koniec: { x, z, a }, teren, szer: proj.szer };
+  if (teren.bok) { const g = teren.bok / 2 - 1; for (const p of S) if (Math.abs(p.x) > g || Math.abs(p.z) > g) els[p.el] && (els[p.el].poza = true); }
+  return { S, els, dlug: s0, koniec: { x, z, a }, teren, szer: proj.szer, petla, rowno: !!proj.rowno, pompuje: !!proj.pompuje };
+}
+
+// Ściana bandy rośnie na 2,5 m. Jeśli przed łukiem (i za nim) jest prosta albo garby, robi to tam,
+// żeby w łuk wjeżdżać już na pełną ścianę. Czego brakuje, dorasta w samym łuku.
+export const ROZBIEG_BANDY = 2.5;
+function scianyBand(S, els, obw) {           // obw > 0: zamknięta pętla o tej długości, koniec sąsiaduje z początkiem
+  const n = els.length, obok = k => els[k] ?? (obw ? els[(k + n) % n] : null);
+  const miejsce = q => q && (q.e.typ === "prosta" || q.e.typ === "garby") ? Math.min(ROZBIEG_BANDY, q.dlug / 2) : 0;
+  els.forEach((o, j) => {
+    if (o.e.typ !== "banda") return;
+    const L = o.dlug, zn = Math.sign(o.e.kat) || 1, a = miejsce(obok(j - 1)), b = miejsce(obok(j + 1));
+    const wa = Math.min(ROZBIEG_BANDY - a, 0.3 * L), wb = Math.min(ROZBIEG_BANDY - b, 0.3 * L);
+    Object.assign(o, { przed: a, za: b });
+    for (const p of S) for (const prz of obw ? [0, obw, -obw] : [0]) {
+      const d = p.s - o.od + prz; if (d < -a || d > L + b || (p.el !== j && !a && d <= 0) || (p.el !== j && d > 0 && !b)) continue;
+      const t = ogr(Math.min((d + a) / (a + wa), (L + b - d) / (b + wb)), 0, 1), w = t * t * (3 - 2 * t);
+      if (w > 0) Object.assign(p, { beta: o.beta * w, wsp: w, strona: -zn, Rw: o.e.r, banda: j });
+    }
+  });
 }
 
 // Grunt pod osią: teren wygładzony wzdłuż jazdy (σ = 2 m), żeby kretowisko nie wchodziło w profil
@@ -207,7 +275,7 @@ export function naS(S, s) {
   if (s >= S[b].s) return S[b];
   while (b - a > 1) { const m = (a + b) >> 1; if (S[m].s <= s) a = m; else b = m; }
   const p = S[a], q = S[b], t = (s - p.s) / (q.s - p.s || 1), l = k => p[k] + (q[k] - p[k]) * t;
-  return { ...q, s, x: l("x"), z: l("z"), y: l("y"), grunt: l("grunt"), dy: l("dy"), beta: l("beta"), i: a };
+  return { ...q, s, x: l("x"), z: l("z"), y: l("y"), grunt: l("grunt"), dy: l("dy"), beta: l("beta"), wsp: l("wsp"), i: a };
 }
 
 /* ================= PRZEJAZD ================= */
@@ -216,8 +284,16 @@ export function naS(S, s) {
 export function przejazd(linia, rider, vStart, pompuje = false) {
   const { S, els } = linia, V = new Float64Array(S.length).fill(NaN);
   const B = RO * rider.cda / rider.m, loty = [];
-  let v2 = vStart * vStart, i = 0, stop = null;
+  let v2 = vStart * vStart, i = 0, zmierzony = -1;
+  const stopy = [];                          // gdzie rider staje i skąd (zmierzona prędkość) rusza dalej
   V[0] = vStart;
+  const pomiar = j => (zmierzony = j, v2 = (els[j].e.vZm / 3.6 * (1 + (rider.start - 1) * 0.5)) ** 2);
+  // po postoju wznawiamy od następnego elementu ze zmierzoną prędkością
+  const dalej = (s, powod) => {
+    const el = S[Math.min(i + 1, S.length - 1)].el, n = els.find(o => o.i > el && o.e.vZm);
+    stopy.push({ s, powod, do: n ? n.od : Infinity }); if (!n) return false;
+    i = S.findIndex(p => p.s >= n.od - 1e-9); return true;
+  };
   const lipy = new Map();
   for (const o of els) if (o.ks) { let k = 0; while (k < S.length - 1 && S[k].s < o.sLipa - 1e-3) k++; lipy.set(k, o); }
   const kat = k => { const a = S[Math.max(0, k - 2)], b = S[Math.min(S.length - 1, k + 2)]; return Math.atan2(b.y - a.y, b.s - a.s); };
@@ -229,13 +305,13 @@ export function przejazd(linia, rider, vStart, pompuje = false) {
       const vp = V[Math.max(0, S.findIndex(p => p.s >= o.od))] || 0;
       const Z = lot(linia, o, i, Math.sqrt(v2 + 0.1025 * vp * vp));
       loty.push({ ...L, o, zapas: Z.poza ? 9 : Z.efh });
-      if (L.poza) { stop = { s: S[S.length - 1].s, powod: "poza" }; break; }
+      if (L.poza) { stopy.push({ s: S[S.length - 1].s, powod: "poza", do: Infinity }); break; }
       for (let k = i + 1; k <= L.k; k++) V[k] = Math.sqrt(Math.max(0, v2 - 2 * G * (L.tor(S[k].s) - S[i].y)));
       v2 = Math.max(0.5, L.v2 - 2 * G * L.efh); i = L.k; V[i] = Math.sqrt(v2);
       continue;
     }
-    const zm = S[i + 1].el !== S[i].el || i === 0 ? els[S[i + 1].el]?.e.vZm : 0;
-    if (zm) { v2 = (zm / 3.6 * (1 + (rider.start - 1) * 0.5)) ** 2; V[i] = Math.sqrt(v2); }   // pomiar wygrywa z modelem
+    const el1 = S[i + 1].el;
+    if (el1 !== zmierzony && els[el1]?.e.vZm) { pomiar(el1); V[i] = Math.sqrt(v2); }   // pomiar wygrywa z modelem
     const p = S[i], q = S[i + 1], dsP = q.s - p.s, dy = q.y - p.y, ds = Math.hypot(dsP, dy);
     if (ds < 1e-9) { V[i + 1] = V[i]; i++; continue; }
     const kr = i > 0 ? ogr((kat(i + 1) - kat(i)) / ds, -2, 2) : 0;
@@ -250,10 +326,10 @@ export function przejazd(linia, rider, vStart, pompuje = false) {
       const e = el.e, ac = Math.max(0, v2) * garbK(e) * Math.cos(Math.PI * Math.min(WB / e.dl, 0.49));
       v2 += 2 * Math.min(0.2 * Math.min(ac, G), 2 * e.dl / Math.max(1, Math.sqrt(Math.max(1, v2)))) * dsP / e.dl;
     }
-    if (v2 < 1) { stop = { s: p.s, powod: "staje", el: p.el }; break; }
+    if (v2 < 1) { if (dalej(p.s, "staje")) continue; break; }
     i++; V[i] = Math.sqrt(v2);
   }
-  return { V, loty, stop, rider };
+  return { V, loty, stopy, rider };
 }
 
 function lot(linia, o, i, v) {
@@ -286,14 +362,23 @@ export function werdykt(linia, pr, i) {
   const o = linia.els[i], e = o.e, W = [];
   const dodaj = (p, t) => W.push({ p, t });
   const [wol, sre, szy] = pr, v = pr.map(p => vNa(linia, p, o.od));
-  const dojazd = pr.map(p => !(p.stop && p.stop.s < o.od));
-  if (!dojazd[2]) return wynik([{ p: 2, t: "Nikt tu nie dojedzie. Linia traci prędkość wcześniej." }], v);
-  if (!dojazd[1]) dodaj(proj_pompa(linia) ? 1 : 2, "Średni rider tu nie dojedzie bez pedałowania.");
+  const dojazd = pr.map(p => !p.stopy.some(q => q.s < o.od - 1e-9 && o.od < q.do - 1e-9));
+  if (o.poza) dodaj(2, "Wychodzi poza wczytany teren. Wysokości są tu zmyślone. Przesuń linię.");
+  if (!dojazd[2]) return wynik([...W, { p: 2, t: "Nikt tu nie dojedzie. Linia traci prędkość wcześniej." }], v);
+  if (!dojazd[1]) dodaj(linia.pompuje ? 1 : 2, "Średni rider tu nie dojedzie bez pedałowania.");
   else if (!dojazd[0]) dodaj(1, "Wolny rider tu nie dojedzie bez pedałowania.");
+
+  // staje w środku elementu: mówimy o najszybszym z tych, co stają. Na końcowej prostej to tylko uwaga.
+  const wybieg = e.typ === "prosta" && i === linia.els.length - 1;
+  for (const k of [2, 1, 0]) {
+    const q = dojazd[k] && pr[k].stopy.find(q => q.powod === "staje" && q.s >= o.od - 1e-9 && q.s < o.do - 1e-9);
+    if (!q || (e.typ === "stolik" && !pr[k].loty.some(l => l.o === o))) continue;
+    dodaj(k === 0 || wybieg || (linia.pompuje && k === 1) ? 1 : 2, `${KTO[k]} rider staje tu po ok. ${n1(q.s - o.od, 0)} m.`); break;
+  }
 
   if (e.typ === "stolik") {
     const L = pr.map(p => p.loty.find(l => l.o === o)), F = L[2], M = L[1], ks = o.ks;
-    pr.forEach((p, k) => { if (dojazd[k] && !L[k]) dodaj(k === 0 ? 1 : 2, `${["Wolny", "Średni", "Szybki"][k]} rider nie podjedzie na lipę.`); });
+    pr.forEach((p, k) => { if (dojazd[k] && !L[k]) dodaj(k === 0 ? 1 : 2, `${KTO[k]} rider nie podjedzie na lipę.`); });
     const naj = L.filter(Boolean).filter(l => !l.poza).sort((a, b) => b.efh - a.efh)[0];
     if (F?.poza || F?.gdzie === "za") dodaj(2, "Szybki rider przeleci cały zeskok i spadnie na płaskie. Wydłuż blat albo dobierz do prędkości.");
     if (naj && naj.efh > 1.5) dodaj(2, `Twarde lądowanie: jak upadek z ${n1(naj.efh)} m. To ponad granicę 1,5 m.`);
@@ -319,7 +404,7 @@ export function werdykt(linia, pr, i) {
     const c = lekkoNaGarbie(e), vm = Math.max(...pr.map(p => maxNa(linia, p, o)));
     if (vm > c.rower) dodaj(1, `Szybki rider (${calk(vm)} km/h) może odrywać koła na szczytach. Wydłuż garby albo je obniż.`);
     else if (vm > c.punkt) dodaj(0, `Od ok. ${calk(c.punkt)} km/h rower robi się lekki na szczytach. Taki urok garbów.`);
-    if (e.dl / e.h < 7) dodaj(1, `Garby są szpiczaste: ${n1(e.dl / e.h, 0)} : 1. Łagodne mają około 10 : 1.`);
+    if (e.dl / e.h < 7) dodaj(2, `Garby są szpiczaste: ${n1(e.dl / e.h, 0)} : 1. Łagodne mają około 10 : 1.`);
     if (e.dl / WB < 2.3) dodaj(1, "Garby są krótsze niż dwa rowery. Dobre tylko dla małych kół.");
     if (!W.length) dodaj(0, "Płynne garby, da się je pompować i przejechać na luzie.");
   }
@@ -327,6 +412,9 @@ export function werdykt(linia, pr, i) {
     const vw = maxNa(linia, szy, o), f = pochylenie(vw, e.r), g = Math.hypot(1, vw * vw / (e.r * G)), vm = vMaxBandy(e.r, o.beta);
     if (vw > vm) dodaj(2, `Banda za niska: trzyma do ok. ${calk(vm)} km/h, a szybki wjedzie z ${calk(vw)}. Podnieś ją albo zwiększ promień.`);
     else if (vw > vMaxBandy(e.r, o.beta, MU_MOKRO)) dodaj(1, "Na mokrym szybki rider może się tu uślizgnąć. Podnieś bandę.");
+    // tam, gdzie ściana jeszcze rośnie, trzyma słabiej niż w środku łuku
+    let slabo = 0; if (vw <= vm) linia.S.forEach((q, k) => { if (q.el === i && k && szy.V[k] > vMaxBandy(e.r, katSciany(q, linia.szer))) slabo += q.s - linia.S[k - 1].s; });
+    if (slabo > 0.3) dodaj(1, `Na brzegach łuku ściana dopiero rośnie i przez ok. ${n1(slabo, 1)} m nie trzyma szybkiego. Daj prostą co najmniej ${2 * ROZBIEG_BANDY} m przed bandą i za nią.`);
     if (g > 1.8) dodaj(2, `Za ciasno: ${n1(g)} g w zakręcie dla szybkiego. Zwiększ promień.`);
     else if (g > 1.45) dodaj(1, `Mocno wciska w siodło: ${n1(g)} g dla szybkiego.`);
     if (e.r < 2.4) dodaj(1, "Promień poniżej 2,4 m jest za ciasny na linię rodzinną.");
@@ -336,14 +424,15 @@ export function werdykt(linia, pr, i) {
     const vk = pr.map(p => vNa(linia, p, o.do)), d = kmh(vk[1] - v[1]);
     if (Math.max(...vk.filter(Number.isFinite), 0) > 40 / 3.6) dodaj(1, "Robi się szybko jak na linię rodzinną. Rozważ bandę albo garby.");
     if (!W.length && Number.isFinite(d)) dodaj(0, Math.abs(d) < 1 ? "Prędkość się trzyma." : d > 0 ? `Rozpędza o ok. ${Math.round(d)} km/h.` : `Zwalnia o ok. ${Math.round(-d)} km/h.`);
+    if (!W.length) dodaj(0, "Średni rider może tu być jeszcze w powietrzu.");
   }
   return wynik(W, v);
 }
-const proj_pompa = l => !!l.pompuje;
+const KTO = ["Wolny", "Średni", "Szybki"];
 const maxNa = (linia, p, o) => { let m = 0; linia.S.forEach((q, k) => { if (q.s >= o.od && q.s <= o.do && p.V[k] > m) m = p.V[k]; }); return m; };
 function wynik(W, v) {
   W.sort((a, b) => b.p - a.p);
-  return { poziom: W[0]?.p ?? 0, zdanie: W[0]?.t ?? "", reszta: W.slice(1).filter(w => w.p > 0).map(w => w.t), v };
+  return { poziom: W[0]?.p ?? 0, zdanie: W[0]?.t ?? "", ile: W.filter(w => w.p > 0).length, reszta: W.slice(1).filter(w => w.p > 0).map(w => w.t), v };
 }
 
 /* ================= PRZEKRÓJ, ZIEMIA ================= */
@@ -366,6 +455,22 @@ export function przekroj(p, szer) {
     }
   }
   return out;
+}
+// ściana w danym miejscu: wysokość szczytu nad osią, jego odsunięcie od osi, nachylenie
+export function sciana(p, szer) {
+  if (!(p.beta > 1e-4)) return { h: 0, od: 0, kat: 0 };
+  const pk = przekroj(p, szer), [a, b] = p.strona > 0 ? pk.slice(-2) : [pk[1], pk[0]];
+  return { h: b[1], od: Math.abs(b[0]), kat: Math.atan2(b[1] - a[1], Math.abs(b[0] - a[0])) };
+}
+const katSciany = (p, szer) => sciana(p, szer).kat;
+
+// Co pokażą taśma, łata i poziomica na gotowym najeździe, także na spadku
+export function kontrola(linia, o) {
+  const P = linia.S.filter(p => p.s >= o.od - 1e-9 && p.s <= o.sLipa + 1e-3), A = P[0], B = P[P.length - 1];
+  const dx = B.s - A.s, dy = B.y - A.y, dl = Math.hypot(dx, dy);
+  const ug = Math.max(0, ...P.map(p => ((p.s - A.s) * dy - (p.y - A.y) * dx) / dl));
+  const q = naS(linia.S, B.s - 0.3), sp = (q.grunt - B.grunt) / 0.3;
+  return { dl, ug, kat: Math.atan(Math.tan(o.ks.th) - sp), h: dy };
 }
 // skarpa od krawędzi korony do terenu; zwraca punkt styku
 export function stopa(teren, p, off, h, str) {
@@ -397,7 +502,7 @@ export function ziemia(linia) {
         if (d > 0) na += d * dx * jak; else wy -= d * dx * jak;
       }
     }
-    w[p.el].nasyp += na * ds; w[p.el].wykop += wy * ds;
+    const e = w[p.banda ?? p.el]; e.nasyp += na * ds; e.wykop += wy * ds;   // ściana na prostej należy do bandy
   }
   return w;
 }

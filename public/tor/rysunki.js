@@ -1,5 +1,5 @@
 // Rysunki techniczne (SVG, zawsze 1:1 w pionie i poziomie) i arkusz do druku.
-import { WB, naS, przekroj, ksztaltStolika, ziemia, kmh, dlugoscElementu, NAZWY, SKARPA } from "./linia.js";
+import { WB, naS, przekroj, ksztaltStolika, ziemia, kmh, dlugoscElementu, NAZWY, SKARPA, sciana, kontrola } from "./linia.js";
 export const n1 = (v, d = 2) => (Object.is(v, -0) || Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toFixed(d).replace(".", ",").replace("-", "−");
 const st = r => Math.round(r * 57.29578);
 const p2 = a => a.map(q => q.map(v => v.toFixed(1)).join(",")).join(" ");
@@ -19,7 +19,7 @@ function lancuch(Y, odc) {
   return { s, dol: Y + (nizej ? 26 : 4) };
 }
 
-export function rysunekStolika(e, W = 380, loty = null) {
+export function rysunekStolika(e, W = 380, loty = null, katPoz = null) {
   const k = ksztaltStolika(e), M = 34, sk = Math.min((W - M - 18) / k.dlug, 105), X = x => M + x * sk;
   const szczyt = loty ? Math.max(0, ...loty.filter(Boolean).map(l => l.szczyt || 0)) : 0;
   const G0 = 40 + Math.max((k.h + szczyt) * sk + 14, k.h * sk + 40), Y = y => G0 - y * sk;
@@ -33,7 +33,7 @@ export function rysunekStolika(e, W = 380, loty = null) {
     s += `<polyline class="tor t${i}" points="${p2(pt)}"/>`; if (!l.poza) s += `<circle class="lad t${i}" cx="${pt[n][0].toFixed(1)}" cy="${pt[n][1].toFixed(1)}" r="3.6"/>`;
   });
   // lipa: kąt to wynik
-  const gora = 18; s += lin(lx, ly - 3, lx, gora + 6, "odn") + txt(lx, gora, `lipa ${st(k.th)}°`, "", lx > W - 60 ? "end" : "middle");
+  const gora = 18; s += lin(lx, ly - 3, lx, gora + 6, "odn") + txt(lx, gora, katPoz != null && st(katPoz) !== st(k.th) ? `lipa ${st(k.th)}° od gruntu, ${st(katPoz)}° na poziomicy` : `lipa ${st(k.th)}°`, "", lx > W - 130 ? "end" : "middle");
   // długość po prostej, równolegle nad najazdem
   const a = k.al, ox = -Math.sin(a) * 17, oy = -Math.cos(a) * 17, x0 = X(0) + ox, y0 = G0 + oy, x1 = lx + ox, y1 = ly + oy;
   s += lin(X(0), G0, x0 + ox * 0.25, y0 + oy * 0.25, "odn") + lin(lx, ly, x1 + ox * 0.25, y1 + oy * 0.25, "odn") + lin(x0, y0, x1, y1) + tik(x0, y0) + tik(x1, y1);
@@ -104,23 +104,34 @@ const opisEl = e => e.typ === "stolik" ? `najazd ${n1(e.dl)} m po prostej, lipa 
   : e.typ === "garby" ? `${e.n} szt., szczyt co ${n1(e.dl)} m, wysokość ${n1(e.h)} m`
   : e.typ === "banda" ? `${Math.abs(e.kat)}° w ${e.kat > 0 ? "prawo" : "lewo"}, promień osi ${n1(e.r)} m, ściana ${n1(e.h)} m` : `${n1(e.dl)} m`;
 export { opisEl };
+// Palik: „nad” liczone od PRAWDZIWEGO terenu w tym miejscu (minus = wykop), „wzgl” od projektowanej
+// powierzchni przy paliku 0. Banda ma też paliki na dojeździe, tam gdzie rośnie jej ściana.
 export function paliki(l) {
-  const out = [], z = l.S[0].grunt; let nr = 0;
+  const out = [], z = l.S[0].y;
   l.els.forEach((o, i) => {
-    const k = o.e.typ === "prosta" ? 5 : o.e.typ === "banda" ? 1 : 0.5, zb = new Set([0]);
-    for (let d = k; d < o.dlug - 0.15; d += k) zb.add(+d.toFixed(2));
-    if (o.ks) { zb.add(o.ks.xLipa); zb.add(o.ks.xKoniecBlatu); }
-    if (o.e.typ === "garby") for (let q = 0; q < o.e.n; q++) zb.add((q + 0.5) * o.e.dl);
-    if (i === l.els.length - 1) zb.add(o.dlug);
-    [...zb].sort((a, b) => a - b).forEach(d => { const q = naS(l.S, o.od + d); out.push({ nr: nr++, el: i, d, s: o.od + d, x: q.x, zz: q.z, nad: q.dy, wzgl: q.y - z, co: o.ks && d === o.ks.xLipa ? "LIPA" : o.ks && d === o.ks.xKoniecBlatu ? "koniec blatu" : d === 0 ? "początek" : "" }); });
+    const typ = o.e.typ, k = typ === "prosta" ? 5 : typ === "banda" ? 1 : 0.5, naz = new Map([[0, typ === "banda" ? "początek łuku" : "początek"]]);
+    if (o.ks) { naz.set(o.ks.xLipa, "LIPA"); naz.set(o.ks.xKoniecBlatu, "koniec blatu"); }
+    if (typ === "garby") for (let q = 0; q < o.e.n; q++) naz.set((q + 0.5) * o.e.dl, "szczyt");
+    if (typ === "banda") { if (o.przed) naz.set(-o.przed, "ściana rośnie"); naz.set(o.dlug, "koniec łuku"); if (o.za) naz.set(o.dlug + o.za, "koniec ściany"); }
+    else if (i === l.els.length - 1) naz.set(o.dlug, "koniec");
+    const pkt = [...naz.keys()], od = typ === "banda" ? -(o.przed || 0) : 0, dk = typ === "banda" ? o.dlug + (o.za || 0) : o.dlug;
+    for (let d = Math.ceil(od / k) * k; d < dk; d += k) if (!pkt.some(q => Math.abs(q - d) < 0.15)) pkt.push(+d.toFixed(2));
+    // koniec elementu tyczy palik „początek” następnego, chyba że to już banda z własnym palikiem
+    for (const d of pkt.sort((a, b) => a - b)) {
+      if (typ !== "banda" && d > 0 && o.dlug - d < 0.15 && i < l.els.length - 1 && !naz.has(d)) continue;
+      const sp = o.od + d, s = l.petla && sp > l.dlug + 1e-6 ? sp - l.dlug : l.petla && sp < -1e-6 ? sp + l.dlug : sp, q = naS(l.S, s), w = typ === "banda" ? sciana(q, l.szer) : null;
+      out.push({ el: i, d, s, x: q.x, zz: q.z, nad: q.y - l.teren.h(q.x, q.z), wzgl: q.y - z, sciana: w, co: naz.get(d) ?? "" });
+    }
   });
+  out.sort((a, b) => a.s - b.s || a.el - b.el).forEach((p, i) => p.nr = i);
   return out;
 }
 export function csvPalikow(l) {
   const t = l.teren, g = t.N0 != null;
-  return "\ufeffnr;element;od poczatku linii [m];nad gruntem [m];wzgledem palika 0 [m];uwagi" + (g ? ";PUWG92 X polnoc;PUWG92 Y wschod" : ";x [m];y [m]") + "\n"
-    + paliki(l).map(p => [p.nr, `${p.el + 1} ${NAZWY[l.els[p.el].e.typ]}`, n1(p.s), n1(p.nad), n1(p.wzgl), p.co, g ? n1(t.N0 - p.zz) : n1(p.x), g ? n1(t.E0 + p.x) : n1(-p.zz)].join(";").replace(/−/g, "-")).join("\n");
+  return "\ufeffnr;element;od poczatku linii [m];nad terenem, minus to wykop [m];wzgledem palika 0 [m];szczyt sciany nad osia [m];szczyt sciany od osi [m];uwagi" + (g ? ";PUWG92 X polnoc;PUWG92 Y wschod" : ";x [m];y [m]") + "\n"
+    + paliki(l).map(p => [p.nr, `${p.el + 1} ${NAZWY[l.els[p.el].e.typ]}`, n1(p.s), n1(p.nad), n1(p.wzgl), p.sciana ? n1(p.sciana.h) : "", p.sciana ? n1(p.sciana.od) : "", p.co, g ? n1(t.N0 - p.zz) : n1(p.x), g ? n1(t.E0 + p.x) : n1(-p.zz)].join(";").replace(/−/g, "-")).join("\n");
 }
+const gruntOpis = v => Math.abs(v) < 0.005 ? "równy" : `${v > 0 ? "opada" : "wznosi się"} ${n1(Math.abs(v) * 100, 0)}%`;
 export function arkusz(l, proj, prz, wer) {
   const zi = ziemia(l), na = zi.reduce((s, q) => s + q.nasyp, 0), wy = zi.reduce((s, q) => s + q.wykop, 0), pal = paliki(l);
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of l.S) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
@@ -131,20 +142,28 @@ export function arkusz(l, proj, prz, wer) {
   const pn = l.teren.N0 != null ? txt(PW - 12, 14, "N") + lin(PW - 12, 40, PW - 12, 18) + lin(PW - 12, 18, PW - 16, 26) + lin(PW - 12, 18, PW - 8, 26) : "";
   const pas = lin(10, PH - 8, 10 + 5 * sk, PH - 8) + tik(10, PH - 8) + tik(10 + 5 * sk, PH - 8) + txt(10 + 2.5 * sk, PH - 13, "5 m");
   const data = new Date().toLocaleDateString("pl-PL"), esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const zle = wer.map((w, i) => i).filter(i => wer[i].poziom > 0), p0 = pal[0];
   let h = `<h1>${esc(proj.nazwa || "Linia bez nazwy")}</h1><p>Arkusz wykonawczy, ${data}. Długość ${n1(l.dlug, 0)} m, szerokość korony ${n1(l.szer)} m, skarpy 1 : ${n1(SKARPA)}.${l.teren.N0 != null ? ` Punkt odniesienia: ${l.teren.lat.toFixed(5)}, ${l.teren.lon.toFixed(5)}.` : ""}</p>
   <p class="wazne">To szacunek z modelu, nie projekt budowlany. Przed koparką: zmierz prędkość na dojeździe, zaniweluj palik 0 oraz początki i końce elementów. Po budowie sprawdź przejazdem, zaczynając wolno.</p>
+  ${zle.length ? `<div class="wazne">${zle.some(i => wer[i].poziom === 2) ? "NIE BUDOWAĆ W TEJ POSTACI. Model zgłasza błędy do poprawy." : "Uwagi z modelu, przeczytaj przed budową."}<ul>${zle.map(i => `<li>${i + 1}. ${NAZWY[l.els[i].e.typ]} (${wer[i].poziom === 2 ? "do poprawy" : "uwaga"}): ${[wer[i].zdanie, ...wer[i].reszta].join(" ")}</li>`).join("")}</ul></div>` : ""}
+  ${proj.pompuje ? "<p>Prędkości zakładają, że riderzy pompują na garbach. To szacunek.</p>" : ""}
   <div style="max-width:${Math.ceil(PW)}px">${svg(Math.ceil(PW), PH, s + pn + pas, "Plan linii")}</div>
   <h2>Elementy</h2><table><tr><th>Nr</th><th>Element</th><th>Od</th><th>Do</th><th>Wymiary</th><th>Prędkość na wjeździe</th><th>Nasyp</th><th>Wykop</th></tr>`;
   l.els.forEach((o, i) => { const v = wer[i].v.filter(Number.isFinite).map(q => Math.round(kmh(q))); h += `<tr><td>${i + 1}</td><td>${NAZWY[o.e.typ]}</td><td>${n1(o.od, 1)}</td><td>${n1(o.do, 1)}</td><td>${opisEl(o.e)}</td><td>${v.length ? `ok. ${Math.min(...v)}–${Math.max(...v)} km/h` : "nie dojeżdża"}</td><td>${n1(zi[i].nasyp, 1)}</td><td>${n1(zi[i].wykop, 1)}</td></tr>`; });
-  h += `<tr><th colspan="6">Razem ubitej ziemi, m³ (z dokładnością ok. ±25%)</th><th>${n1(na, 1)}</th><th>${n1(wy, 1)}</th></tr></table><p>Ziemi luzem trzeba więcej niż ubitej. Licząc 25% na zagęszczenie (założenie): ok. ${Math.ceil(na * 1.25)} m³.</p>`;
+  h += `<tr><th colspan="6">Razem ubitej ziemi, m³ (z dokładnością ok. ±25%)</th><th>${n1(na, 1)}</th><th>${n1(wy, 1)}</th></tr></table>${p0 ? `<p>Poziom 0 w tabelach palików to projektowana powierzchnia przy paliku 0. Leży ${Math.abs(p0.nad) < 0.005 ? "równo z terenem" : `${n1(Math.abs(p0.nad))} m ${p0.nad > 0 ? "nad terenem" : "pod terenem"}`}.${l.rowno ? " Teren pod całą linią ma być wyrównany do jednego poziomu." : ""}</p>` : ""}<p>Ziemi luzem trzeba więcej niż ubitej. Licząc 25% na zagęszczenie (założenie): ok. ${Math.ceil(na * 1.25)} m³.</p>`;
   l.els.forEach((o, i) => {
     if (o.e.typ === "prosta") return; const e = o.e;
-    h += `<section><h2>${i + 1}. ${NAZWY[e.typ]}</h2><p>${opisEl(e)}. Początek ${n1(o.od, 1)} m od startu, grunt ${Math.abs(o.spadek) < 0.005 ? "równy" : `${o.spadek > 0 ? "opada" : "wznosi się"} ${n1(Math.abs(o.spadek) * 100, 0)}%`}.</p>`
-      + (e.typ === "stolik" ? rysunekStolika(e, 700) : e.typ === "garby" ? rysunekGarbow(e, 700) : rysunekBandy(e, o, l.szer, 700))
-      + `<table class="pal"><tr><th>Palik</th><th>Od początku elementu</th><th>Wysokość nad gruntem</th><th>Względem palika 0</th><th></th></tr>`
-      + pal.filter(p => p.el === i).map(p => `<tr${p.co === "LIPA" ? ' class="lipa"' : ""}><td>${p.nr}</td><td>${n1(p.d)}</td><td>${n1(p.nad)}</td><td>${n1(p.wzgl)}</td><td>${p.co}</td></tr>`).join("") + "</table>"
-      + (e.typ === "stolik" ? `<p>Kontrola po usypaniu: przyłóż prostą łatę od podstawy do lipy (${n1(e.dl)} m). W najgłębszym miejscu ma być ${Math.round(o.ks.ug * 100)} cm prześwitu. Kąt lipy wychodzi wtedy ${st(o.ks.th)}°.</p>` : "") + "</section>";
+    h += `<section><h2>${i + 1}. ${NAZWY[e.typ]}</h2><p>${opisEl(e)}. Początek ${n1(o.od, 1)} m od startu, teren ${gruntOpis(o.spadekTerenu)}${l.rowno ? ", do wyrównania na płasko" : ""}.</p>`
+      + (wer[i].poziom ? `<p class="wazne">${wer[i].poziom === 2 ? "Do poprawy" : "Uwaga"}: ${[wer[i].zdanie, ...wer[i].reszta].join(" ")}</p>` : "")
+      + (e.typ === "stolik" ? rysunekStolika(e, 700, null, kontrola(l, o).kat) : e.typ === "garby" ? rysunekGarbow(e, 700) : rysunekBandy(e, o, l.szer, 700))
+      + `<table class="pal"><tr><th>Palik</th><th>Od początku elementu</th><th>Nad terenem (minus: wykop)</th><th>Względem palika 0</th>${e.typ === "banda" ? "<th>Szczyt ściany nad osią</th><th>Szczyt ściany od osi</th>" : ""}<th></th></tr>`
+      + pal.filter(p => p.el === i).map(p => `<tr${p.co === "LIPA" ? ' class="lipa"' : ""}><td>${p.nr}</td><td>${n1(p.d)}</td><td>${n1(p.nad)}</td><td>${n1(p.wzgl)}</td>${p.sciana ? `<td>${n1(p.sciana.h)}</td><td>${n1(p.sciana.od)}</td>` : ""}<td>${p.co}</td></tr>`).join("") + "</table>"
+      + (e.typ === "stolik" ? kontrolaOpis(l, o) : e.typ === "banda" ? `<p>Paliki stoją na osi przejazdu. Ściana jest po ${e.kat > 0 ? "lewej" : "prawej"} stronie, patrząc w kierunku jazdy.${o.przed ? " Ujemna odległość to miejsce przed łukiem, gdzie ściana dopiero rośnie." : ""}</p>` : "") + "</section>";
   });
   return h;
+}
+function kontrolaOpis(l, o) {
+  const k = kontrola(l, o), sp = st(k.kat) !== st(o.ks.th);
+  return `<p>Kontrola po usypaniu: przyłóż prostą łatę od podstawy do lipy, taśma ma pokazać ${n1(k.dl)} m. W najgłębszym miejscu ma być ${Math.round(k.ug * 100)} cm prześwitu. Poziomica z kątomierzem na samej lipie pokaże ${st(k.kat)}°.</p>${sp ? `<p>Rysunek jest dla równego gruntu, tam lipa ma ${st(o.ks.th)}°. Teren tu ${gruntOpis(o.spadek)}, dlatego na poziomicy wychodzi inaczej.</p>` : ""}`;
 }
 void WB; void dlugoscElementu;

@@ -11,9 +11,9 @@ Rozmowa po polsku, luźnym tonem. Jeden plik: **`public/index.html`** (vanilla J
 ## Jak uruchomić
 - Podgląd lokalny: `npx http-server public -p 8653`
 - Walidacja modelu: `node tools/selfeval.js` (kotwice do Lee, mtbr, Cutlaps, tabeli Trailism)
-- Deploy: `npx wrangler pages deploy` (Cloudflare Pages, projekt `stoliki`, konto tomek@byss.pl)
+- Deploy: `npx wrangler pages deploy` (Cloudflare Pages, projekt `stoliki`)
 - Na nowej maszynie zaloguj CLI: `gh auth login` oraz `npx wrangler login`
-- Live: **https://stoliki.pages.dev** — to JEDYNY adres (decyzja: bez custom domeny/byss.pl)
+- Live: **https://stoliki.pages.dev** — to JEDYNY adres (decyzja: bez własnej domeny)
 
 ## Projektant linii 3D (v9)
 Nowe narzędzie w `public/tor/` (three.js, moduły ES, bez builda). Przed zmianami przeczytaj

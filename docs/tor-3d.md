@@ -1,6 +1,7 @@
 # Projektant linii 3D (`public/tor/`), wersja 9
 
-**Stan 24.12.2026: wersja robocza, nie dawać arkusza koparce.** Najpierw „Znane błędy” na dole.
+**Stan 24.12.2026:** usterki z przeglądu poprawione, każda ma test. Model nie był jeszcze porównany
+z prawdziwą, zmierzoną hopką, więc pierwszy arkusz sprawdźcie taśmą i licznikiem, zanim wjedzie koparka.
 
 Cała linia zamiast jednej hopki: proste, stoliki, garby i bandy na równym terenie albo na LIDAR-ze
 z Geoportalu. Stary projektant (`public/index.html`) zostaje bez zmian.
@@ -47,19 +48,19 @@ nie wystarcza do tyczenia: palik 0 oraz początki i końce elementów trzeba zni
   prędkości daje lądowanie jak z 0,39 m zamiast 1,47 m. Zmienia geometrię zeskoku, więc nie jest zrobiony.
 - Warstwa z istniejącymi singlami stowarzyszenia (GPX/KML).
 
-## Znane błędy (przegląd krytyka 24.12.2026, od najgroźniejszego)
-1. **Arkusz nie drukuje ostrzeżeń.** Ekran mówi „Do poprawy”, a wydruk milczy.
-2. Rider, który staje w środku elementu, nie dostaje ostrzeżenia.
-3. „Wysokość nad gruntem” przy palikach liczy się od gruntu wygładzonego albo od płyty, nie od prawdziwego.
-   Kolumna „względem palika 0” jest dobra.
-4. Kąt lipy jest podany względem gruntu. Na spadku 10% poziomica pokaże 14,6°, a arkusz mówi 20°.
-5. Paliki bandy nie mają wysokości ściany, a werdykt nie widzi, że ściana na wejściu dopiero rośnie.
-   Ściana ma w rzeczywistości maks. 1,42 m, a pole przyjmuje 1,5 m.
-6. Link i odświeżenie strony przycinają bardzo duże hopki do limitów pól. Link może też nieść niemożliwe wymiary.
-7. Brak ostrzeżenia, gdy linia wychodzi poza wczytany teren. Braki w danych wysokości wypełnia średnia.
-8. Otwarcie cudzego linku nadpisuje własny zapisany projekt, a zmiany w linku giną po odświeżeniu.
-9. Zmierzona prędkość nie działa, jeśli model wcześniej uznał, że rider stanął; przy niektórych długościach
-   prostej panel jej nie widzi.
-10. Wpisanie małego kąta bandy (np. 5) odwraca jej kierunek.
-11. „Dobierz” potrafi dać hopkę, do której werdykt ma uwagi (zwykle wolny rider nie podjeżdża na lipę).
-12. Drobne: uszkodzony link może dać pustą stronę, eksport palików CSV nie ma przycisku, paliki bywają co 2–4 cm.
+## Przegląd krytyka z 24.12.2026 (poprawione, testy na końcu `tools/test-tor.mjs`)
+1. Arkusz drukuje wszystkie ostrzeżenia, a przy błędach nagłówek „NIE BUDOWAĆ W TEJ POSTACI”.
+2. Werdykt mówi, gdzie rider staje w środku elementu.
+3. „Nad terenem” przy palikach liczy się od prawdziwego terenu, minus to wykop.
+4. Arkusz podaje kąt lipy na poziomicy, długość taśmy i prześwit już z uwzględnieniem spadku (`kontrola`).
+5. Ściana bandy rośnie na 2,5 m przed łukiem (na prostej albo garbach) i ma wysokości przy palikach.
+   Bez dojazdu werdykt ostrzega. Najwyższa ściana to 1,40 m.
+6. Jedne granice wymiarów dla pól, „Dobierz” i linków (`LIMITY`, `przytnij`).
+7. Wyjście linii poza wczytany teren to „Do poprawy”. Małe luki w wysokościach łatane z sąsiadów, duże odrzucane.
+8. Cudzy link nie rusza zapisanego projektu, dopóki ktoś nic nie zmieni; stary trafia do „Wcześniejszych projektów”.
+9. Zmierzona prędkość wygrywa z modelem zawsze, także po miejscu, gdzie model kazał stanąć.
+10. Mały kąt bandy nie odwraca kierunku.
+11. „Dobierz” pyta werdykt i kładzie lipę, aż uwagi znikną; gdy się nie da, mówi dlaczego (`dobierzWLinii`).
+12. Uszkodzony link nie daje pustej strony, jest eksport palików CSV, paliki stoją co najmniej 15 cm od siebie.
+
+Świadomie zostaje: pompowanie to szacunek i wpływa na prędkości, dlatego arkusz o nim uprzedza.
