@@ -43,14 +43,14 @@ export function terenPlaski(spadekProc = 0, kierunekDeg = 0) {
 
 // Siatka wysokości z odczytem dwuliniowym
 export function terenZSiatki(d) {
-  const { n, krok, H } = d, pol = (n - 1) * krok / 2;
+  const { krok, H } = d, nx = d.nx ?? d.n, nz = d.nz ?? d.n, px = (nx - 1) * krok / 2, pz = (nz - 1) * krok / 2;
   const h = (x, z) => {
-    const u = Math.min(Math.max((x + pol) / krok, 0), n - 1.0001);
-    const v = Math.min(Math.max((z + pol) / krok, 0), n - 1.0001);
-    const i = u | 0, j = v | 0, fu = u - i, fv = v - j, q = j * n + i;
-    return (H[q] * (1 - fu) + H[q + 1] * fu) * (1 - fv) + (H[q + n] * (1 - fu) + H[q + n + 1] * fu) * fv;
+    const u = Math.min(Math.max((x + px) / krok, 0), nx - 1.0001);
+    const v = Math.min(Math.max((z + pz) / krok, 0), nz - 1.0001);
+    const i = u | 0, j = v | 0, fu = u - i, fv = v - j, q = j * nx + i;
+    return (H[q] * (1 - fu) + H[q + 1] * fu) * (1 - fv) + (H[q + nx] * (1 - fu) + H[q + nx + 1] * fu) * fv;
   };
-  return { typ: "lidar", ...d, bok: pol * 2, h };
+  return { typ: "lidar", ...d, bokX: px * 2, bokZ: pz * 2, h };
 }
 
 // GUGiK podaje wysokość z dokładnością zapisu 0,1 m — bez wygładzenia łagodna łąka
@@ -136,9 +136,9 @@ export async function pobierzTeren(lat, lon, bok = 120, krok = 2, postep = () =>
 }
 
 export function adresOrto(t, px = 2048) {
-  const p = t.bok / 2;
+  const p = t.bokX / 2, q = t.bokZ / 2, py = Math.round(px * q / p);
   return `${URL_ORTO}?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=Raster&STYLES=&CRS=EPSG:2180`
-    + `&BBOX=${t.N0 - p},${t.E0 - p},${t.N0 + p},${t.E0 + p}&WIDTH=${px}&HEIGHT=${px}&FORMAT=image/jpeg`;
+    + `&BBOX=${t.N0 - q},${t.E0 - p},${t.N0 + q},${t.E0 + p}&WIDTH=${px}&HEIGHT=${py}&FORMAT=image/jpeg`;
 }
 
 // kierunek (rad, w układzie x/z) najszybszego spadku w okolicy punktu
@@ -148,14 +148,14 @@ export function kierunekSpadku(t, x = 0, z = 0, r = 15) {
 }
 
 // Szuka na działce położenia linii o zadanym kształcie (punkty planu względem startu, kurs 0):
-// równy spadek ok. 5%, bez podjazdów, w całości na wczytanym terenie. Obrót skokiem 10°, start co 6 m.
+// równy spadek ok. 5%, bez podjazdów, w całości na wczytanym terenie. Obrót skokiem 10°, start co 6 m (na dużym terenie rzadziej).
 // Nie wie nic o drzewach, własności gruntu ani wodzie.
 export function znajdzMiejsce(t, plan, cel = 0.05) {
-  const p = t.bok / 2 - 5, n = plan.length; let naj = null;
+  const p = t.bokX / 2 - 5, pz = t.bokZ / 2 - 5, n = plan.length, kr = Math.max(6, Math.max(p, pz) / 9); let naj = null;
   for (let kat = 0; kat < 360; kat += 10) {
     const c = Math.cos(kat * Math.PI / 180), s = Math.sin(kat * Math.PI / 180), P = plan.map(([x, z]) => [x * c - z * s, x * s + z * c]);
     const mn = [0, 1].map(k => Math.min(...P.map(q => q[k]))), mx = [0, 1].map(k => Math.max(...P.map(q => q[k])));
-    for (let x = -p - mn[0]; x <= p - mx[0]; x += 6) for (let z = -p - mn[1]; z <= p - mx[1]; z += 6) {
+    for (let x = -p - mn[0]; x <= p - mx[0]; x += kr) for (let z = -pz - mn[1]; z <= pz - mx[1]; z += kr) {
       let kara = 0, h0 = t.h(x + P[0][0], z + P[0][1]);
       for (let i = 1; i < n; i++) {
         const h = t.h(x + P[i][0], z + P[i][1]), d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) || 1, g = (h0 - h) / d; h0 = h;

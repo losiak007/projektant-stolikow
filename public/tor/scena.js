@@ -1,6 +1,8 @@
 // Widok 3D: teren, ziemia, pas prędkości, tory lotu.
 import * as T from "./vendor/three.js";
-import { przekroj, stopa, naS, pochylenie, BANDA, RIDERZY } from "./linia.js";
+import { przekroj, stopa, naS, pochylenie, sciana, kontrola, zeskok, BANDA, RIDERZY } from "./linia.js";
+import { Ludzik } from "./rider.js";
+import { Otoczenie, niebo } from "./otoczenie.js";
 
 export const KOL = {
   niebo: 0xc7d1d0, trawa: 0x7f8c5c, ziemia: 0x94623f, wykop: 0x5b3e2e, warstwica: 0x4f5a34,
@@ -40,10 +42,10 @@ export class Scena {
     const r = this.r = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
     el.prepend(r.domElement);
-    const s = this.s = new T.Scene(); s.background = new T.Color(KOL.niebo); s.fog = new T.Fog(KOL.niebo, 90, 320);
-    this.cam = new T.PerspectiveCamera(42, 1, 0.1, 900);
+    const s = this.s = new T.Scene(); s.background = new T.Color(KOL.niebo); s.fog = new T.Fog(KOL.niebo, 90, 320); this.kopula = niebo(); s.add(this.kopula);
+    this.cam = new T.PerspectiveCamera(42, 1, 0.1, 1400);
     this.ster = new T.OrbitControls(this.cam, r.domElement);
-    Object.assign(this.ster, { maxPolarAngle: 1.53, minDistance: 2.5, maxDistance: 240, enableDamping: true, dampingFactor: 0.12, screenSpacePanning: false });
+    Object.assign(this.ster, { maxPolarAngle: 1.53, minDistance: 2.5, maxDistance: 420, enableDamping: true, dampingFactor: 0.12, screenSpacePanning: false });
     this.ster.addEventListener("change", () => this.brudna = true);
     this.ster.addEventListener("start", () => { this.lotK = null; });
     s.add(new T.HemisphereLight(0xe9f0f2, 0x8d8a6c, 2.1));
@@ -51,7 +53,7 @@ export class Scena {
     sl.shadow.bias = -0.0006; sl.shadow.normalBias = 0.04; sl.shadow.radius = 5; s.add(sl, sl.target);
     this.mTraw = material({ color: KOL.trawa }, true);
     this.mZiem = material({ vertexColors: true, side: T.DoubleSide }, false);
-    this.gr = new T.Group(); s.add(this.gr);
+    this.gr = new T.Group(); s.add(this.gr); this.ot = new Otoczenie(s); this.wym = new T.Group(); s.add(this.wym); this.pokazWym = true; this.las = true; this.kamera = "wolna";
     this.etyk = document.createElement("div"); this.etyk.className = "etykiety"; el.append(this.etyk);
     this.ray = new T.Raycaster(); this.wskaznik();
     new ResizeObserver(() => this.rozmiar()).observe(el); this.rozmiar();
@@ -67,9 +69,10 @@ export class Scena {
       this.cam.position.lerpVectors(k.p0, k.p1, e); this.ster.target.lerpVectors(k.c0, k.c1, e); this.brudna = true;
       if (t >= 1) this.lotK = null;
     }
-    if (!this.siodlo) this.ster.update();
+    if (this.gra) this.grajKlatke();
+    if (this.kamera === "wolna") this.ster.update();
     if (!this.brudna) return;
-    this.brudna = false; this.r.render(this.s, this.cam); this.ulozEtykiety();
+    this.brudna = false; this.kopula.position.copy(this.cam.position); this.ot.odslon(this.cam.position, this.kamera === "wolna" ? this.ster.target : this.cel ?? this.ster.target); this.r.render(this.s, this.cam); this.ulozEtykiety();
   }
   leciDo(p, c) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) { this.cam.position.copy(p); this.ster.target.copy(c); this.lotK = null; this.brudna = true; return; }
@@ -82,18 +85,19 @@ export class Scena {
     const nr = this.nrOrto = (this.nrOrto || 0) + 1;                 // spóźnione zdjęcie nie może wskoczyć po wyłączeniu
     if (url) new T.TextureLoader().setCrossOrigin("anonymous").load(url, t => {
       if (nr !== this.nrOrto) return t.dispose();
-      t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; this.mTraw.map = t; this.mTraw.color.set(0xffffff); this.mTraw.userData.w.value = 0; this.mTraw.needsUpdate = true; this.brudna = true;
+      t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; this.mTraw.map = t; this.mTraw.color.set(0xffffff); this.mTraw.userData.w.value = 0; this.mTraw.needsUpdate = true; this.otocz(); this.brudna = true;
     }, undefined, () => this.zd.blad?.("Zdjęcie lotnicze się nie wczytało."));
-    this.mTraw.needsUpdate = true; this.brudna = true;
+    this.mTraw.needsUpdate = true; this.otocz(); this.brudna = true;
   }
   pokaz(linia, prz, wer, zazn) {
     this.linia = linia; this.prz = prz; this.wer = wer; this.zazn = zazn;
     for (const o of [...this.gr.children]) { this.gr.remove(o); o.geometry?.dispose(); if (o.userData.wlasny) o.material.dispose(); }
     const st = this.stacje(linia);
-    this.gr.add(this.siatkaTerenu(linia, st), this.siatkaToru(linia, st));
+    this.gr.add(this.siatkaTerenu(linia, st), this.siatkaToru(linia, st)); this.warstwaTras(linia);
+    this._st = st; this.otocz();
     this.pasPredkosci(linia, prz[1]);
     this.loty(prz);
-    this.zaznaczenie(linia, st, wer, zazn);
+    this.zaznaczenie(linia, st, wer, zazn); this.wymiary3D(linia, zazn);
     this.uchwyty(linia);
     this.etykiety(linia, prz, zazn);
     const b = this.box = new T.Box3(); st.forEach(q => b.expandByPoint(new T.Vector3(q.p.x, q.p.y, q.p.z)));
@@ -102,6 +106,7 @@ export class Scena {
     Object.assign(sl.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: R * 4 }); sl.shadow.camera.updateProjectionMatrix();
     this.brudna = true;
   }
+  otocz() { clearTimeout(this._ot); this._ot = setTimeout(() => { if (!this._st) return; this.ot.buduj(this.linia, this._st, { las: this.las, trawa: !this.mTraw.map }); this.brudna = true; }, this._ot ? 220 : 0); }
   stacje(l) {
     const out = []; let ost = -9;
     l.S.forEach((p, i) => {
@@ -120,20 +125,22 @@ export class Scena {
   }
   siatkaTerenu(l, st) {
     const t = l.teren; let x0, z0, x1, z1;
-    if (t.bok) { x0 = z0 = -t.bok / 2; x1 = z1 = t.bok / 2; }
-    else { x0 = z0 = 1e9; x1 = z1 = -1e9; for (const q of st) { x0 = Math.min(x0, q.p.x); x1 = Math.max(x1, q.p.x); z0 = Math.min(z0, q.p.z); z1 = Math.max(z1, q.p.z); } x0 -= 60; z0 -= 60; x1 += 60; z1 += 60; }
-    const nx = Math.min(480, Math.ceil((x1 - x0) / 0.35)), nz = Math.min(480, Math.ceil((z1 - z0) / 0.35));
-    const dx = (x1 - x0) / nx, dz = (z1 - z0) / nz, W = nx + 1, N = W * (nz + 1);
+    let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; for (const q of st) { a0 = Math.min(a0, q.p.x); a1 = Math.max(a1, q.p.x); b0 = Math.min(b0, q.p.z); b1 = Math.max(b1, q.p.z); }
+    if (t.bokX) { x0 = -t.bokX / 2; x1 = -x0; z0 = -t.bokZ / 2; z1 = -z0; } else { x0 = a0 - 60; z0 = b0 - 60; x1 = a1 + 60; z1 = b1 + 60; }
+    // gęsto przy linii, coraz rzadziej dalej: 400 m Bike Parku bez zadyszki
+    const os = (od, d, p, k) => { const kr = Math.max(0.28, (Math.min(k, d) - Math.max(p, od) + 8) / 360), O = []; for (let x = od; x < d;) { O.push(x); const o = Math.max(0, p - 4 - x, x - k - 4); x += Math.min(Math.max(1, t.krok ?? 2), kr + o * 0.09); if (x > d - kr * 0.5) break; } O.push(d); return O; };
+    const OX = os(x0, x1, a0, a1), OZ = os(z0, z1, b0, b1), nx = OX.length - 1, nz = OZ.length - 1, W = nx + 1, N = W * (nz + 1);
+    const gdzie = (O, v) => { let a = 0, b = O.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (O[m] <= v) a = m; else b = m; } return a; };
     const P = new Float32Array(N * 3), U = new Float32Array(N * 2), D = new Float32Array(N).fill(1e9);
     for (let j = 0, k = 0; j <= nz; j++) for (let i = 0; i <= nx; i++, k++) {
-      const x = x0 + i * dx, z = z0 + j * dz; P[3 * k] = x; P[3 * k + 1] = t.h(x, z); P[3 * k + 2] = z;
-      U[2 * k] = i / nx; U[2 * k + 1] = 1 - j / nz;
+      const x = OX[i], z = OZ[j]; P[3 * k] = x; P[3 * k + 1] = t.h(x, z); P[3 * k + 2] = z;
+      U[2 * k] = (x - x0) / (x1 - x0); U[2 * k + 1] = 1 - (z - z0) / (z1 - z0);
     }
+    this.s.fog.near = Math.max(90, (x1 - x0) * 0.5); this.s.fog.far = Math.max(320, (x1 - x0) * 1.7);
     // pod torem teren schodzi pod ziemię, żeby nie przebijał przez ubitą powierzchnię
     for (const q of st) {
       const { p, pk } = q, zas = Math.max(-pk[0][0], pk[pk.length - 1][0]) + 0.5, nxv = -Math.sin(p.a), nzv = Math.cos(p.a);
-      const i0 = Math.max(0, Math.floor((p.x - zas - x0) / dx)), i1 = Math.min(nx, Math.ceil((p.x + zas - x0) / dx));
-      const j0 = Math.max(0, Math.floor((p.z - zas - z0) / dz)), j1 = Math.min(nz, Math.ceil((p.z + zas - z0) / dz));
+      const i0 = gdzie(OX, p.x - zas), i1 = gdzie(OX, p.x + zas) + 1, j0 = gdzie(OZ, p.z - zas), j1 = gdzie(OZ, p.z + zas) + 1;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const k = j * W + i, ex = P[3 * k] - p.x, ez = P[3 * k + 2] - p.z, wz = Math.abs(ex * Math.cos(p.a) + ez * Math.sin(p.a));
         if (wz > 0.45) continue;
@@ -245,16 +252,20 @@ export class Scena {
       const q = naS(l.S, o.ks ? o.sLipa : o.od + o.dlug / 2), v = prz[1].V[naS(l.S, o.od).i ?? 0];
       dodaj(new T.Vector3(q.x, q.y + 0.9, q.z), `${i + 1}${i === zazn && Number.isFinite(v) ? ` · ok. ${Math.round(v * 3.6)} km/h na wjeździe` : ""}`, i === zazn ? "zazn" : "", i === zazn ? 0 : 3 + i);
     });
+    for (const [p, h, k] of this.opisy || []) dodaj(p, h, k ? `wym ${k}` : "wym", 0.5);
+    (this.opisyTras || []).forEach(([p, h], i) => dodaj(p, h, "trasa", 40 + i));
     if (zazn != null && this.tyczka) dodaj(this.tyczka, "2 m", "miara", 2.5);
     this.et.sort((a, b) => a.pri - b.pri);
     this.etyk.innerHTML = this.et.map(e => `<span class="${e.kl}">${e.html}</span>`).join("");
     [...this.etyk.children].forEach((d, k) => { this.et[k].d = d; this.et[k].w = d.offsetWidth; this.et[k].h = d.offsetHeight; });
   }
   ulozEtykiety() {
-    if (!this.et) return; const W = this.el.clientWidth, H = this.el.clientHeight, zaj = [], v = new T.Vector3();
+    if (!this.et) return; const W = this.el.clientWidth, H = this.el.clientHeight, b0 = this.el.getBoundingClientRect(), v = new T.Vector3();
+    // przyciski i liczniki nad sceną też zajmują miejsce
+    const zaj = [...document.querySelectorAll(".widoki,.warstwy,.legenda,#hud,#moj,#kom,#zrodlo,#gracz")].map(d => d.getBoundingClientRect()).filter(b => b.width).map(b => [b.left - b0.left, b.top - b0.top, b.width, b.height]);
     for (const e of this.et) {
       v.copy(e.p).project(this.cam); const x = (v.x + 1) / 2 * W - e.w / 2, y = (1 - v.y) / 2 * H - e.h;
-      const w = !this.siodlo && v.z < 1 && x > 2 && y > 2 && x + e.w < W - 2 && y + e.h < H - 2 && !zaj.some(z => x < z[0] + z[2] + 4 && x + e.w + 4 > z[0] && y < z[1] + z[3] + 3 && y + e.h + 3 > z[1]);
+      const w = this.kamera !== "oczy" && !((this.gra || this.kamera !== "wolna") && (this.gra || !e.kl.startsWith("wym"))) && v.z < 1 && x > 2 && y > 2 && x + e.w < W - 2 && y + e.h < H - 2 && !zaj.some(z => x < z[0] + z[2] + 4 && x + e.w + 4 > z[0] && y < z[1] + z[3] + 3 && y + e.h + 3 > z[1]);
       e.d.style.visibility = w ? "visible" : "hidden"; if (w) { zaj.push([x, y, e.w, e.h]); e.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
     }
   }
@@ -267,18 +278,18 @@ export class Scena {
   wskaznik() {
     const c = this.r.domElement; let dol = null, ciag = null;
     c.addEventListener("pointerdown", ev => {
-      dol = [ev.clientX, ev.clientY]; if (this.siodlo) return;
+      dol = [ev.clientX, ev.clientY]; if (this.kamera !== "wolna") return;
       const u = this.promien(ev).intersectObjects(this.uch || [])[0];
       if (u) { ciag = u.object.userData.uchwyt; this.ster.enabled = false; c.setPointerCapture(ev.pointerId); ev.stopImmediatePropagation(); }
     }, true);
     c.addEventListener("pointermove", ev => {
       if (ciag) { const t = this.promien(ev).intersectObject(this.mTeren)[0]; if (t) this.zd.ciagnij(ciag, t.point.x, t.point.z); return; }
-      if (ev.buttons || this.siodlo) return;
+      if (ev.buttons || this.kamera !== "wolna") return;
       c.style.cursor = this.promien(ev).intersectObjects(this.uch || []).length ? "grab" : this.ray.intersectObject(this.mTor || new T.Object3D()).length ? "pointer" : "default";
     });
     const koniec = ev => {
       if (ciag) { ciag = null; this.ster.enabled = true; this.zd.ciagnijKoniec(); return; }
-      if (!dol || Math.hypot(ev.clientX - dol[0], ev.clientY - dol[1]) > 5 || this.siodlo || !this.mTor) return;
+      if (!dol || Math.hypot(ev.clientX - dol[0], ev.clientY - dol[1]) > 5 || this.kamera !== "wolna" || !this.mTor) return;
       const t = this.promien(ev).intersectObject(this.mTor)[0]; if (t) this.zd.wybierz(this.elNaTroj[t.faceIndex]);
     };
     c.addEventListener("pointerup", koniec); c.addEventListener("pointercancel", () => { ciag = null; this.ster.enabled = true; });
@@ -286,7 +297,7 @@ export class Scena {
 
   /* ---------- widoki ---------- */
   widok(co) {
-    const b = this.box; if (!b) return; this.siodlo = false; this.cam.fov = 42; this.cam.updateProjectionMatrix();
+    const b = this.box; if (!b) return; this.ustawKamere("wolna");
     const c = b.getCenter(new T.Vector3()), l = this.linia, a = l.S[0], z = l.koniec;
     const kier = Math.hypot(z.x - a.x, z.z - a.z) > 3 ? Math.atan2(z.z - a.z, z.x - a.x) : a.a;
     const pas = (dir, gora) => {                                    // odległość, przy której cała linia mieści się w kadrze
@@ -300,14 +311,109 @@ export class Scena {
     this.leciDo(c.clone().addScaledVector(d, pas(d, co === "gora" ? new T.Vector3(0, 0, -1) : Y) * 1.02), c);
   }
   naElement(i) {
-    const o = this.linia.els[i]; if (!o || this.siodlo) return; const q = naS(this.linia.S, o.od + o.dlug / 2), R = Math.max(4, o.dlug * 0.62);
+    const o = this.linia.els[i]; if (!o || this.kamera !== "wolna") return; const q = naS(this.linia.S, o.od + o.dlug / 2), R = Math.max(4, o.dlug * 0.62);
     const c = new T.Vector3(q.x, q.y + 0.2, q.z), str = q.strona || 1, k = R / Math.tan(this.cam.fov * Math.PI / 360) / Math.min(1.6, this.cam.aspect);
     this.leciDo(new T.Vector3(q.x + Math.sin(q.a) * str * k * 0.86 - Math.cos(q.a) * k * 0.4, q.y + k * 0.36, q.z - Math.cos(q.a) * str * k * 0.86 - Math.sin(q.a) * k * 0.4), c);
   }
-  zSiodla(s) {
-    const S = this.linia.S, q = naS(S, s), d = naS(S, s + 6); this.siodlo = true; this.lotK = null;
-    this.cam.fov = 62; this.cam.updateProjectionMatrix(); this.cam.position.set(q.x, q.y + 1.55, q.z);
-    const kon = s + 6 > this.linia.dlug; this.cam.lookAt(kon ? q.x + Math.cos(q.a) * 6 : d.x, (kon ? q.y : d.y) + 0.45, kon ? q.z + Math.sin(q.a) * 6 : d.z); this.brudna = true;
+
+  /* ---------- wymiary w 3D: te same liczby co na rysunku, na prawdziwej bryle ---------- */
+  wymiary3D(l, zazn) {
+    for (const o of [...this.wym.children]) { this.wym.remove(o); o.geometry.dispose(); }
+    this.opisy = []; const o = l.els[zazn]; if (!o || !this.pokazWym) return;
+    this.mWym ??= new T.MeshBasicMaterial({ color: 0x14201d, depthTest: false, transparent: true }); this.mWymJ ??= new T.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }); this.mKat ??= new T.MeshBasicMaterial({ color: KOL.zazn, depthTest: false, transparent: true, opacity: 0.34, side: T.DoubleSide });
+    const n1 = (v, d = 2) => v.toFixed(d).replace(".", ","), st = r => Math.round(r * 57.29578), Y = new T.Vector3(0, 1, 0);
+    const kreska = (a, b, g = 0.011) => { const d = b.clone().sub(a), L = d.length(); if (L < 1e-3) return; for (const [m, r, ro] of [[this.mWymJ, g * 2.3, 20], [this.mWym, g, 21]]) { const q = new T.Mesh(new T.CylinderGeometry(r, r, L, 6), m); q.position.copy(a).addScaledVector(d, 0.5); q.quaternion.setFromUnitVectors(Y, d.clone().divideScalar(L)); q.renderOrder = ro; this.wym.add(q); } };
+    const przer = (a, b) => { const L = a.distanceTo(b), n = Math.max(2, Math.round(L / 0.16)); for (let i = 0; i < n; i += 2) kreska(a.clone().lerp(b, i / n), a.clone().lerp(b, Math.min(1, (i + 1) / n)), 0.008); };
+    const wym = (a, b, t, k) => { kreska(a, b); for (const p of [a, b]) kreska(p.clone().add(new T.Vector3(0, 0.06, 0)), p.clone().add(new T.Vector3(0, -0.06, 0)), 0.014); this.opisy.push([a.clone().lerp(b, 0.5).add(new T.Vector3(0, 0.1, 0)), t, k]); };
+    // punkt na bliższej krawędzi toru
+    const str = this.strona = (naS(l.S, o.od + o.dlug / 2).strona || 1), wB = l.szer / 2 + 0.04;
+    const pkt = (s, y, u = -str * wB) => { const q = naS(l.S, s); return new T.Vector3(q.x - Math.sin(q.a) * u, y ?? q.y, q.z + Math.cos(q.a) * u); };
+    // kąt: wycinek między poziomem a kierunkiem, w pionowej płaszczyźnie jazdy
+    const klin = (c, kx, kz, od, doK, r, t, k) => {
+      const P = [c.x, c.y, c.z], I = [], n = 16, p = a => new T.Vector3(c.x + kx * Math.cos(a) * r, c.y + Math.sin(a) * r, c.z + kz * Math.cos(a) * r);
+      for (let i = 0; i <= n; i++) { const q = p(od + (doK - od) * i / n); P.push(q.x, q.y, q.z); if (i) I.push(0, i, i + 1); }
+      const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setIndex(I); const m = new T.Mesh(g, this.mKat); m.renderOrder = 19; this.wym.add(m);
+      kreska(c, p(od).sub(c).multiplyScalar(1.15).add(c), 0.008); kreska(c, p(doK).sub(c).multiplyScalar(1.3).add(c), 0.014);
+      this.opisy.push([p((od + doK) / 2).sub(c).multiplyScalar(1.25).add(c), t, k]);
+    };
+    const e = o.e, S = l.S, ca = Math.cos(o.a0), sa = Math.sin(o.a0);
+    if (o.ks) {
+      const k = o.ks, kon = kontrola(l, o), A = pkt(o.od), B = pkt(o.sLipa), C = pkt(o.od + k.xKoniecBlatu), g = naS(S, o.sLipa).grunt, z = zeskok(l, o);
+      wym(new T.Vector3(B.x, g, B.z), B, `${n1(k.h)} m`);
+      const gora = new T.Vector3(0, 0.05, 0); przer(A.clone().add(gora), B.clone().add(gora)); this.opisy.push([A.clone().lerp(B, 0.42).add(new T.Vector3(0, 0.12, 0)), `najazd ${n1(kon.dl)} m, ugięcie ${Math.round(kon.ug * 100)} cm`]);
+      klin(B, ca, sa, 0, kon.kat, Math.max(0.8, k.h * 1.1), `lipa ${st(kon.kat)}° od poziomu`, "kat");
+      wym(B.clone().add(gora), C.clone().add(gora), `blat ${n1(k.xk)} m`);
+      if (e.rk != null) { const Cg = naS(S, o.od + k.xKoniecBlatu).grunt; wym(new T.Vector3(C.x, Cg, C.z), C, `${n1(C.y - Cg)} m`); }
+      if (z.kat > 0.02) klin(pkt(z.s), ca, sa, 0, -z.kat, 0.75, `zeskok ${st(z.kat)}° od poziomu`, "kat");
+    } else if (e.typ === "garby") {
+      const s1 = o.od + e.dl / 2, q = naS(S, s1), B = pkt(s1), up = new T.Vector3(0, 0.05, 0); wym(new T.Vector3(B.x, q.grunt, B.z), B, `${n1(e.h)} m`);
+      if (e.n > 1) wym(B.clone().add(up), pkt(s1 + e.dl).add(up), `co ${n1(e.dl)} m`);
+      let mk = 0, ms = s1; for (let d = 0.1; d < e.dl / 2; d += 0.05) { const a = naS(S, o.od + d - 0.05), b = naS(S, o.od + d + 0.05), kt = Math.atan2(b.y - a.y, 0.1); if (kt > mk) { mk = kt; ms = o.od + d; } }
+      klin(pkt(ms), ca, sa, 0, mk, 0.7, `stok ${st(mk)}°`, "kat");
+    } else if (e.typ === "banda") {
+      const q = naS(S, o.od + o.dlug / 2), w = sciana(q, l.szer), zn = q.strona, nx = -Math.sin(q.a) * zn, nz = Math.cos(q.a) * zn, P = (u, y) => new T.Vector3(q.x + nx * u, q.y + y, q.z + nz * u);
+      const pk = przekroj(q, l.szer), podst = Math.abs((zn > 0 ? pk[pk.length - 2] : pk[1])[0]), py = (zn > 0 ? pk[pk.length - 2] : pk[1])[1];
+      wym(P(w.od, 0), P(w.od, w.h), `${n1(w.h)} m`); klin(P(podst, py), nx, nz, 0, w.kat, 0.6, `ściana ${st(w.kat)}°`, "kat");
+      przer(P(-e.r, 0.05), P(0, 0.05)); this.opisy.push([P(-e.r * 0.45, 0.15), `promień ${n1(e.r, 1)} m`]);
+    } else {
+      const A = pkt(o.od), B = pkt(o.do), sp = Math.atan2(A.y - B.y, o.dlug), up = new T.Vector3(0, 0.06, 0); wym(A.add(up), B.add(up), `${n1(e.dl, 1)} m`);
+      if (Math.abs(sp) > 0.005) this.opisy.push([pkt(o.od + o.dlug * 0.25).add(new T.Vector3(0, 0.12, 0)), `${sp > 0 ? "w dół" : "pod górę"} ${n1(Math.abs(Math.tan(sp)) * 100, 0)}%`, "kat"]);
+    }
+  }
+
+  /* ---------- istniejące trasy jako kontury na terenie ---------- */
+  ustawTrasy(t) { this.trasy = t; }
+  warstwaTras(l) {
+    this.opisyTras = []; if (!this.trasy?.length || !l.teren.N0) return;
+    for (const tr of this.trasy) {
+      this._mt ??= {}; const mat = this._mt[tr.kolor] ??= new T.MeshBasicMaterial({ color: tr.kolor, side: T.DoubleSide }), P = [];
+      for (const lam of tr.linie) for (let i = 1; i < lam.length; i++) { const [a, b] = [lam[i - 1], lam[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)); for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; if (Math.abs(x) < l.teren.bokX / 2 && Math.abs(z) < l.teren.bokZ / 2) P.push(x, l.teren.h(x, z) + 0.3, z); else P.push(NaN, NaN, NaN); } }
+      const Q = []; for (let i = 0; i < P.length; i += 6) if (Number.isFinite(P[i] + P[i + 3])) Q.push(...P.slice(i, i + 6)); if (!Q.length) continue;
+      const W = [], w = l.teren.bokX > 200 ? 0.3 : 0.12;
+      for (let i = 0; i < Q.length; i += 6) { const [ax, ay, az, bx, by, bz] = Q.slice(i, i + 6), d = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / d * w, uz = (bz - az) / d * w, A = [ax - ux - uz, ay, az - uz + ux], B = [ax - ux + uz, ay, az - uz - ux], C = [bx + ux - uz, by, bz + uz + ux], D = [bx + ux + uz, by, bz + uz - ux]; W.push(...A, ...B, ...C, ...B, ...D, ...C); }
+      const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(W, 3)); this.gr.add(new T.Mesh(g, mat));
+      if (tr.opis && Math.abs(tr.opis[0]) < l.teren.bokX / 2 && Math.abs(tr.opis[1]) < l.teren.bokZ / 2) this.opisyTras.push([new T.Vector3(tr.opis[0], l.teren.h(...tr.opis) + 1.2, tr.opis[1]), tr.nazwa]);
+    }
+  }
+
+  /* ---------- puszczanie riderów ---------- */
+  // lista: [{ nagranie, kolor, skala, start }]; start = opóźnienie w sekundach
+  ustawRiderow(lista) {
+    this.rid ??= new Map(); const uz = new Set();
+    this.jazda = lista.map(q => { const k = q.id; uz.add(k); let m = this.rid.get(k); if (!m) { m = new Ludzik(q.kolor, q.skala); this.rid.set(k, m); this.s.add(m.g); } return { ...q, m }; });
+    for (const [k, m] of this.rid) if (!uz.has(k)) m.g.visible = false;
+    this.calosc = Math.max(0.1, ...lista.map(q => q.start + q.nagranie.czas)) + 0.8; this.czas = Math.min(this.czas ?? 0, this.calosc); this.pozy();
+  }
+  pozy() {
+    if (!this.jazda) return; let sled = null;
+    for (const q of this.jazda) { q.p = q.m.poza(q.nagranie, this.czas - q.start); q.dojechal = this.czas - q.start >= q.nagranie.czas; if (q.id === this.sledzony) sled = q; }
+    this.sled = sled ?? this.jazda[0]; this.zaRiderem(); this.zd.licznik?.(this.czas, this.jazda, this.sled); this.brudna = true;
+  }
+  graj(tak) { this.gra = tak; this._tk = performance.now(); if (tak && this.czas >= this.calosc - 0.01) { this.czas = 0; this.kamG = null; } this.zd.gra?.(tak); this.brudna = true; }
+  grajKlatke() {
+    const t = performance.now(), dt = Math.min(0.25, (t - this._tk) / 1000) * (this.tempo ?? 1); this._tk = t; this.dtK = dt; this.czas += dt;
+    if (this.czas >= this.calosc) { this.czas = this.calosc; this.graj(false); } this.pozy();
+  }
+  ustawCzas(t) { this.czas = Math.min(this.calosc, Math.max(0, t)); this.kamG = null; this.pozy(); }
+  ustawKamere(co) {
+    this.kamera = co; this.lotK = null; this.kamG = null; this.ster.enabled = co === "wolna"; this.cam.up.set(0, 1, 0); const f = co === "oczy" ? 74 : co === "wolna" ? 42 : 48;
+    if (this.cam.fov !== f) { this.cam.fov = f; this.cam.updateProjectionMatrix(); } for (const q of this.jazda || []) { q.m.glowa.visible = true; }
+    if (co !== "wolna") this.pozy(); this.brudna = true;
+  }
+  zaRiderem() {
+    const q = this.sled; if (!q || this.kamera === "wolna") return; const p = q.p, X = q.m.X, h = this.linia.teren.h, a = p.a, sr = q.m.g.position;
+    q.m.glowa.visible = this.kamera !== "oczy"; this.cel = sr;
+    let poz, cel;
+    if (this.kamera === "oczy") { poz = q.m.oczy.clone(); cel = poz.clone().addScaledVector(new T.Vector3(Math.cos(a), Math.max(-0.45, Math.min(0.3, X.y)) * 0.6 - 0.16, Math.sin(a)), 8); this.cam.up.copy(new T.Vector3(0, 1, 0).lerp(q.m.U, 0.45).normalize()); }
+    else {
+      this.cam.up.set(0, 1, 0); const str = q.p.strona || 1, tyl = this.kamera === "tyl";
+      poz = tyl ? new T.Vector3(sr.x - Math.cos(a) * 4.2, sr.y + 2.0, sr.z - Math.sin(a) * 4.2) : new T.Vector3(sr.x + Math.sin(a) * 5.2 * (this.bokK ?? str) + Math.cos(a) * 1.1, sr.y + 1.15, sr.z - Math.cos(a) * 5.2 * (this.bokK ?? str) + Math.sin(a) * 1.1);
+      cel = new T.Vector3(sr.x + Math.cos(a) * (tyl ? 2.2 : 0.4), sr.y + (tyl ? 0.75 : 0.8), sr.z + Math.sin(a) * (tyl ? 2.2 : 0.4));
+      const k = this.kamG; if (k) { const f = 1 - Math.exp(-(this.dtK ?? 0.016) / 0.16), g = 1 - Math.exp(-(this.dtK ?? 0.016) / 0.07); k.p.lerp(poz, f); k.c.lerp(cel, g); } else this.kamG = { p: poz, c: cel };
+      poz = this.kamG.p.clone(); cel = this.kamG.c; poz.y = Math.max(poz.y, h(poz.x, poz.z) + 0.5);
+    }
+    this.cam.position.copy(poz); this.cam.lookAt(cel);
+    if (this.kamera !== "oczy") this.ster.target.copy(cel);
   }
 }
 export { RIDERZY };

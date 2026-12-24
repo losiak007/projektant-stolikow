@@ -19,6 +19,23 @@ z Geoportalu. Stary projektant (`public/index.html`) zostaje bez zmian.
 
 Test: `node tools/test-tor.mjs`. Importuje te same pliki, których używa strona.
 
+- `rider.js`: ludzik. `nagraj(linia, przejazd)` zamienia wynik `przejazd` w próbki w czasie, `Ludzik` ustawia rower i ciało.
+- `otoczenie.js`: niebo, trawa, drzewa. Drzewa są zmyślone, więc na terenie z LIDAR-u domyślnie wyłączone.
+- `miejsca.js` + `dane/`: nazwa stowarzyszenia, jego miejsca i single. **Inne stowarzyszenie podmienia tylko to.**
+  `dane/` buduje `tools/dane-stowarzyszenia.py` z prywatnego repo (tylko czyta, bierze to, na co pozwala przewodnik, wycina robocze dopiski z nazw).
+
+## Ludzik i kamery
+- Jedzie dokładnie po policzonym torze: ta sama prędkość, lot i lądowanie. Animacja dokłada tylko pozę (przeciążenie ugina nogi,
+  w locie podciąga rower). Pochył w zakręcie = atan(v²/gR). Oba koła biorą wysokość z tej samej ścieżki, więc przód opada w locie sam.
+- „Mój rider”: własna prędkość na starcie i waga. **Nie wpływa na werdykty** i pomija zmierzone prędkości z elementów.
+- Przeciążenie na liczniku to krzywizna toru na bazie 0,5 m, wygładzona o 0,06 s. To szacunek, nie pomiar.
+
+## Step-up i step-down
+Ten sam element co stolik, jedno pole więcej: `rk` = o ile koniec blatu leży wyżej (+) albo niżej (−) niż lipa. Brak pola = zwykły
+stolik, wymiary jak dotąd (test pilnuje). Zeskok dalej idzie po torze tego, kto dolatuje do końca blatu [F]. Granice [Z]: w górę
+najwyżej 0,3 × blat × tg kąta wybicia (ląduje się już po szczycie lotu), w dół koniec blatu zostaje 25 cm nad gruntem.
+Nie ma dropów, gapów, hipów i wallride'ów: model jedzie punktem, a przy progu bez wybicia ważne jest osobne spadanie przedniego koła.
+
 ## Decyzje
 1. **Łańcuch elementów**, nie rysowanie krzywych. Każdy zaczyna się tam, gdzie kończy się poprzedni.
 2. **Wymiary budowlańca:** długość po prostej, wysokość lipy, ugięcie. Najazd to łuk styczny do ziemi

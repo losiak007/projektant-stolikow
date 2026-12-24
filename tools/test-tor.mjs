@@ -99,4 +99,31 @@ const pr = dl => ({ typ: "prosta", dl });
   const { l } = ocen([pr(7.3), L.dobierzStolik(6), pr(6), { typ: "garby", n: 3, dl: 3.4, h: .3 }, pr(6), L.dobierzBande(6), pr(8)]), P = paliki(l); let mn = 9; for (let i = 0; i < l.els.length; i++) { const Q = P.filter(p => p.el === i); for (let j = 1; j < Q.length; j++) mn = Math.min(mn, Q[j].d - Q[j - 1].d); }
   ok("12 odstęp palików", mn >= .149 && P.every((p, i) => p.nr === i && (!i || p.s >= P[i - 1].s)) && csvPalikow(l).split("\n").length === P.length + 1, `najmniej ${mn.toFixed(2)} m`);
 }
+{ // step-up i step-down: rider na wymiar dolatuje dokładnie do końca blatu i ląduje po torze zeskoku
+  const zw = { typ: "stolik", dl: 2.6, h: .7, ug: .12, blat: 3 }, A = JSON.stringify(L.ksztaltStolika(zw).pts), k0 = L.ksztaltStolika(zw);
+  ok("zwykły stolik bez zmian", JSON.stringify(L.ksztaltStolika(L.przytnij(zw)).pts) === A && !("rk" in L.przytnij(zw)));
+  let zly = ""; for (const rk of [-.4, -.2, .1, .25]) { const k = L.ksztaltStolika(L.przytnij({ ...zw, rk })), y = q => k.pts.reduce((b, p) => Math.abs(p[0] - q) < Math.abs(b[0] - q) ? p : b)[1], t = Math.tan(k.thE), yk = k.h + 3 * t - 9.81 * 9 / (2 * k.vx ** 2);
+    if (!bl(yk, .7 + rk, .002)) zly += ` tor ${rk}`; if (!bl(y(k.xKoniecBlatu), .7 + rk, .12)) zly += ` blat ${rk}`; if (k.pts.some((p, i) => i && p[0] <= k.pts[i - 1][0]) || k.pts.some(p => !Number.isFinite(p[0] + p[1]) || p[1] < -1e-9)) zly += ` profil ${rk}`; } ok("step-up/down: tor kończy się na końcu blatu", !zly, zly);
+  const g = L.przytnij({ ...zw, rk: 9 }), d = L.przytnij({ ...zw, rk: -9 }); ok("step-up/down: granice", g.rk > .2 && g.rk < .6 && bl(d.rk, -.45, .011) && L.nazwaEl(g) === "Step-up" && L.nazwaEl(d) === "Step-down");
+  let n = 0, uw = 0, tw = 0; for (const rk of [.4, -.4]) for (const sp of [0, 4, 8]) for (const v0 of [16, 20, 24, 28]) { const p = { start: { x: 0, z: 0, kat: 0 }, szer: 1.5, v0, elementy: [pr(6), { ...zw, rk }, pr(20)] }, w = L.dobierzWLinii(p, terenPlaski(sp), 1); n++; if (w.w.poziom) { uw++; console.log("   uwaga", rk, sp, v0, JSON.stringify(w.e), w.w.zdanie); } if (w.w.poziom === 2) tw++; }
+  ok("step-up/down: dobór", tw === 0, `${uw} z ${n} z uwagami`);
+}
+{ // przejazd ludzika: te same loty co w obliczeniach, bez dziur w czasie
+  const { nagraj, wChwili } = await import("../public/tor/rider.js");
+  const linie = [["hopka", [pr(10), L.dobierzStolik(6.5), pr(10)], 18], ["za szybko", [pr(5), { typ: "stolik", dl: 3, h: .9, ug: .2, blat: 2 }, pr(3)], 32], ["banda", [pr(6), L.dobierzBande(6.5), pr(6)], 18], ["staje", [pr(40)], 8]];
+  let zly = "", poza = 0; for (const [nazwa, els, v0] of linie) { const { l, pr: P } = ocen(els, { v0 }); for (const q of P) {
+    const N = nagraj(l, q), lad = N.P.filter(p => p.laduje);
+    if (N.P.some((p, i) => Object.values(p).some(v => typeof v === "number" && !Number.isFinite(v)) || i && p.t <= N.P[i - 1].t)) zly += ` ${nazwa}: czas lub liczby`;
+    if (lad.length !== q.loty.filter(f => !f.poza).length || lad.some(p => !bl(p.s, p.laduje.s1, .06))) zly += ` ${nazwa}: lądowania`;
+    if (N.koniec === "poza") poza++; if (nazwa === "staje" && q.rider.id !== "szybki" && N.koniec !== "staje") zly += " miał stanąć";
+    if (!bl(wChwili(N, N.czas).s, N.dlug, 1e-6)) zly += ` ${nazwa}: koniec`;
+  } } ok("ludzik zgodny z przejazdem", !zly && poza > 0, zly || `${poza} razy poza linię`);
+}
+{ // teren prostokątny i dane stowarzyszenia
+  const nx = 31, nz = 11, H = Float32Array.from({ length: nx * nz }, (_, i) => (i % nx) * .1 + (i / nx | 0)), t = terenZSiatki({ nx, nz, krok: 1, H });
+  ok("teren prostokątny", bl(t.h(0, 0), 1.5 + 5, 1e-4) && bl(t.h(-15, 5), 10, 1e-2) && t.bokX === 30 && t.bokZ === 10);
+  const fs = await import("node:fs"), d = JSON.parse(fs.readFileSync(new URL("../public/tor/dane/miejsca.json", import.meta.url))), b = d.miejsca.bikepark, w = fs.readFileSync(new URL("../public/tor/dane/bikepark-wys.bin", import.meta.url));
+  const p = doPuwg(...b.trasy[0].znak); ok("Bike Park: trasy leżą na terenie", w.length === b.nx * b.nz * 2 && b.trasy.length === 19 && Math.abs(p.E - b.E0) < 200 && Math.abs(p.N - b.N0) < 175);
+  ok("dane bez roboczych dopisków", !JSON.stringify(d).includes(" · "));
+}
 console.log(zle ? `\n${zle} BŁĘDÓW` : "\nWszystko przechodzi"); process.exit(zle ? 1 : 0);

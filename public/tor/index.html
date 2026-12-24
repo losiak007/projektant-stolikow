@@ -10,7 +10,7 @@
 </head>
 <body>
 <header>
-  <strong>Leśne Ścieżki</strong>
+  <strong id="stow">Leśne Ścieżki</strong>
   <input id="nazwa" aria-label="Nazwa linii" spellcheck="false" maxlength="60">
   <nav>
     <button id="b-cofnij" title="Cofnij (Ctrl+Z)">Cofnij</button>
@@ -23,11 +23,24 @@
 <main>
   <div id="scena">
     <div class="widoki" role="group" aria-label="Widok">
-      <button data-w="skos" aria-pressed="true">Skos</button><button data-w="gora">Z góry</button><button data-w="bok">Z boku</button><button data-w="siodlo">Z siodła</button>
-    </div>
-    <label id="siodlo" hidden>Przejedź linię <input type="range" id="siodlo-s" min="0" max="100" step="0.1" value="0"></label>
+      <button data-w="skos" aria-pressed="true">Skos</button><button data-w="gora">Z góry</button><button data-w="bok">Z boku</button></div>
+    <div class="warstwy"><label><input type="checkbox" id="w-wym" checked> Wymiary i kąty</label><label><input type="checkbox" id="w-las" checked> Drzewa</label></div>
     <div class="legenda"><span>Prędkość średniego ridera</span><i></i><span>8</span><span>32 km/h</span></div>
+    <p id="zrodlo" hidden></p>
+    <div id="hud" hidden></div>
     <p id="kom" role="status" hidden></p>
+    <div id="moj" hidden>
+      <label>Prędkość na starcie <input type="range" id="r-v" min="5" max="45" step="1" value="18"><output id="r-vo"></output></label>
+      <label>Waga z rowerem <input type="range" id="r-m" min="30" max="130" step="5" value="90"><output id="r-mo"></output></label>
+      <p id="r-wynik"></p>
+    </div>
+    <div id="gracz" role="group" aria-label="Przejazd">
+      <button id="r-graj" class="gl">Puść riderów</button>
+      <input type="range" id="r-czas" min="0" max="10" step="0.01" value="0" aria-label="Chwila przejazdu">
+      <select id="r-kto" aria-label="Kto jedzie"><option value="wszyscy">Wszyscy trzej</option><option value="szybki">Szybki</option><option value="sredni">Średni</option><option value="wolny">Wolny</option><option value="moj">Mój rider</option></select>
+      <select id="r-kam" aria-label="Kamera"><option value="wolna">Kamera wolna</option><option value="bok">Jedź obok</option><option value="tyl">Zza pleców</option><option value="oczy">Z siodła</option></select>
+      <select id="r-tempo" aria-label="Tempo"><option value="1">Tempo 1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
+    </div>
   </div>
   <div id="dodaj" role="group" aria-label="Dodaj element"></div>
   <div id="tor"></div>
@@ -36,6 +49,15 @@
 <dialog id="d-teren">
   <form method="dialog">
     <h2>Teren</h2>
+    <div id="nasze" hidden>
+      <h3>Nasze miejsca</h3>
+      <div class="rz" id="n-miejsca"></div>
+      <label>Kawałek singla <select id="n-singiel"></select></label>
+      <label>Ile metrów od początku: <output id="n-mo">0</output><input type="range" id="n-m" min="0" max="1000" step="10" value="0"></label>
+      <div class="rz"><button type="button" id="n-pobierz">Pobierz ten kawałek</button></div>
+      <hr>
+    </div>
+    <h3>Inne miejsce w Polsce</h3>
     <p>Wklej współrzędne albo link z Google Maps. Pobiorę kwadrat 120 × 120 m z LIDAR-u Geoportalu.</p>
     <label>Miejsce <input id="t-gdzie" placeholder="53.4750, 14.5000" autocomplete="off"></label>
     <p id="t-stan" role="status"></p>

@@ -3,6 +3,7 @@
 // Oznaczenia pewności: [Ź] źródło rowerowe, [F] czysta fizyka, [Z] nasze założenie.
 import { G, liczSkocznie, buildLanding, profilSkoczni } from "./skocznia.js";
 
+export { G };
 const RAD = Math.PI / 180;
 export const WB = 1.21;                      // rozstaw osi (Stumpjumper S3)
 export const kmh = v => v * 3.6;
@@ -37,6 +38,7 @@ export function przytnij(e) {
     const dol = v => Math.floor(v * 100 + 1e-6) / 100;
     w.h = Math.min(w.h, dol(w.dl * 0.6)); w.ug = Math.min(w.ug, dol(najazd(w.dl, w.h, 9).ugMax));
   }
+  if (typ === "stolik" && e?.rk != null && e.rk !== "" && Number.isFinite(+e.rk)) { const [a, b] = granicaRk(w); w.rk = Math.round(ogr(+e.rk, a, b) * 100) / 100; }
   if (+e?.vZm > 0) w.vZm = ogr(+e.vZm, 3, 60);
   return w;
 }
@@ -68,9 +70,16 @@ export function najazd(dl, h, ug) {
   return { dl, h, ug: u, ugMax, al, X, th, thE, R, L, pts };
 }
 
+// Koniec blatu względem lipy (rk): brak = zwykły stolik, blat lekko opada; plus = step-up, minus = step-down.
+const opadBlatu = (h, xk) => Math.min(0.2, 0.4 * h, xk * Math.tan(4 * RAD));
+const KNUCKLE = 0.25;                        // koniec blatu co najmniej tyle nad gruntem, inaczej nie ma zeskoku [Z]
+export function granicaRk(e) {
+  const nj = najazd(e.dl, e.h, e.ug), c = v => Math.floor(v * 100 + 1e-6) / 100;
+  return [-c(Math.max(nj.h - KNUCKLE, opadBlatu(nj.h, e.blat))), c(0.3 * e.blat * Math.tan(nj.thE))];   // w górę: lądowanie już po szczycie lotu
+}
 export function ksztaltStolika(e) {
   const nj = najazd(e.dl, e.h, e.ug), xk = Math.max(1, e.blat);
-  const drop = Math.min(0.2, 0.4 * nj.h, xk * Math.tan(4 * RAD));
+  const drop = e.rk != null ? -e.rk : opadBlatu(nj.h, xk);
   // zeskok prowadzimy po torze tego, kto dolatuje dokładnie do końca blatu
   const vx = Math.sqrt(G * xk * xk / (2 * (xk * Math.tan(nj.thE) + drop)));
   const vy = vx * Math.tan(nj.thE);
@@ -94,9 +103,9 @@ export const STROMOSC = {
 };
 
 // v = prędkość NAJSZYBSZEGO ridera u podstawy (m/s) z zapasem 5%. Wolniejsi lądują na blacie.
-export function dobierzStolik(v, strom = "lagodna", spadek = 0) {
+export function dobierzStolik(v, strom = "lagodna", spadek = 0, rk = null) {
   const p = STROMOSC[strom] ?? strom, m = liczSkocznie({ vKmh: ogr(kmh(v), 11, 45), kat: p.kat, g: p.g, drop: 0.2, wb: WB });
-  const h = Math.max(0.3, zaokr(m.H, 0.05)), skala = h / m.H;
+  const h = Math.max(0.3, zaokr(m.H, 0.05), rk < 0 ? KNUCKLE - rk : 0), skala = h / m.H;
   const X = m.takeoff.lip.x * skala, dl = zaokr(Math.hypot(X, h), 0.05);
   const th = p.kat * RAD, al = Math.asin(h / dl), Xz = dl * Math.cos(al);
   const R = (Xz * Math.sin(th) - h * Math.cos(th)) / (1 - Math.cos(th));
@@ -107,7 +116,8 @@ export function dobierzStolik(v, strom = "lagodna", spadek = 0) {
   const v2 = Math.max(1, v * v - 2 * G * (nj.h - nj.X * spadek)), vx2 = v2 * Math.cos(abs) ** 2, t = Math.tan(nj.thE);
   let xk = 2;
   for (let i = 0; i < 6; i++) {
-    const d = Math.min(0.2, 0.4 * h, xk * Math.tan(4 * RAD));
+    if (rk > 0) e.rk = Math.min(rk, Math.floor(60 * vx2 * t * t / (2 * G)) / 100); else if (rk != null) e.rk = rk;   // step-up: najwyżej 60% szczytu lotu
+    const d = e.rk != null ? -e.rk : opadBlatu(h, xk);
     xk = vx2 / G * (t + Math.sqrt(t * t + 2 * G * d / vx2));
   }
   e.blat = Math.round(Math.max(1.2, Math.ceil(xk * 10 - 0.3) / 10) * 100) / 100;
@@ -125,7 +135,7 @@ export function dobierzWLinii(proj, teren, i, strom = "lagodna") {
   const sp = ogr(o.spadek, -0.12, 0.15), p = STROMOSC[strom]; let naj = null;
   // drugi obieg: ciaśniejszy łuk (do 1,5 g), czyli niższa lipa przy tym samym kącie
   szukaj: for (const g of [p.g, 1.5]) for (let kat = p.kat; kat >= 10; kat -= kat > 14 ? 3 : 2) {
-    const e = { ...dobierzStolik(v * 1.05, { kat, g }, sp), ...vZm }, { l, pr } = z(e), w = werdykt(l, pr, i);
+    const e = { ...dobierzStolik(v * 1.05, { kat, g }, sp, stary?.rk ?? null), ...vZm }, { l, pr } = z(e), w = werdykt(l, pr, i);
     if (!naj || w.poziom < naj.w.poziom || (w.poziom === naj.w.poziom && w.ile < naj.w.ile)) naj = { e, w, kat: Math.round(l.els[i].ks.th / RAD), zmiana: kat !== p.kat || g !== p.g };
     if (w.poziom === 0) break szukaj;
   }
@@ -157,6 +167,7 @@ export function lekkoNaGarbie(e) {
 
 /* ================= SKŁADANIE LINII ================= */
 export const NAZWY = { prosta: "Prosta", stolik: "Stolik", garby: "Garby", banda: "Banda" };
+export const nazwaEl = e => e.typ === "stolik" && e.rk > 0.02 ? "Step-up" : e.typ === "stolik" && e.rk < -0.2 ? "Step-down" : NAZWY[e.typ];
 export const dlugoscElementu = e =>
   e.typ === "prosta" ? e.dl : e.typ === "garby" ? e.n * e.dl : e.typ === "banda" ? Math.abs(e.kat) * RAD * e.r : ksztaltStolika(e).dlug;
 
@@ -219,7 +230,7 @@ export function zbuduj(proj, teren) {
     o.spadek = o.dlug > 0 ? (p.grunt - k.grunt) / o.dlug : 0;       // + = w dół
     o.poza = false;
   }
-  if (teren.bok) { const g = teren.bok / 2 - 1; for (const p of S) if (Math.abs(p.x) > g || Math.abs(p.z) > g) els[p.el] && (els[p.el].poza = true); }
+  if (teren.bokX) { const g = teren.bokX / 2 - 1, gz = teren.bokZ / 2 - 1; for (const p of S) if (Math.abs(p.x) > g || Math.abs(p.z) > gz) els[p.el] && (els[p.el].poza = true); }
   return { S, els, dlug: s0, koniec: { x, z, a }, teren, szer: proj.szer, petla, rowno: !!proj.rowno, pompuje: !!proj.pompuje };
 }
 
@@ -465,6 +476,11 @@ export function sciana(p, szer) {
 const katSciany = (p, szer) => sciana(p, szer).kat;
 
 // Co pokażą taśma, łata i poziomica na gotowym najeździe, także na spadku
+export function zeskok(linia, o) {
+  const P = linia.S.filter(p => p.s >= o.od + o.ks.xKoniecBlatu && p.s <= o.do), b = 0.3; let naj = { kat: 0, s: o.do };
+  for (const p of P) { const q = naS(linia.S, p.s + b); if (q.s > o.do) break; const kat = Math.atan2(p.y - q.y, q.s - p.s); if (kat > naj.kat) naj = { kat, s: p.s + b / 2 }; }
+  return naj;
+}
 export function kontrola(linia, o) {
   const P = linia.S.filter(p => p.s >= o.od - 1e-9 && p.s <= o.sLipa + 1e-3), A = P[0], B = P[P.length - 1];
   const dx = B.s - A.s, dy = B.y - A.y, dl = Math.hypot(dx, dy);
