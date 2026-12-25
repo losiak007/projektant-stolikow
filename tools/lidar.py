@@ -70,7 +70,7 @@ def drzewa(V, G, e0, n0, nx, ny):
         if any(math.hypot(a - p, b - q) < u for dx in (-1, 0, 1) for dy in (-1, 0, 1) for p, q in kt.get((c[0] + dx, c[1] + dy), ())): continue
         kt.setdefault(c, []).append((a, b)); T.append((a, b, h))
     if not T: return np.zeros((0, 4))
-    T = np.array(T, float); d = cKDTree(T[:, :2]).query(T[:, :2], k=min(5, len(T)))[0][:, 1:] * KROK
+    T = np.array(T, float); d = cKDTree(T[:, :2]).query(T[:, :2], k=min(5, len(T)))[0][:, 1:] * KROK if len(T) > 1 else np.zeros((1, 0))
     r = np.clip(np.nanmean(np.where(np.isfinite(d), d, np.nan), axis=1) * .55 if d.size else T[:, 2] * .15, 1.0, np.maximum(1.2, T[:, 2] * .26))
     return np.c_[e0 + (T[:, 0] + .5) * KROK, n0 - (T[:, 1] + .5) * KROK, T[:, 2], r]
 

@@ -112,7 +112,7 @@ def main():
     def foto(naz, e, n1, sx, sy, p):
         g = siatka(e, n1, sx, sy, p); ff = F.astype(np.float32) if p < 2 else nd.uniform_filter(F.astype(np.float32), (2, 2, 1)); Z = np.stack([nd.map_coordinates(ff[..., c], [g[0] / PZ, g[1] / PZ], order=1, mode='nearest') for c in range(3)], -1); j = Z.mean(2, keepdims=True)
         Z = np.clip((j + (Z - j) * 1.15) * 1.22 + 12, 0, 255); c = np.clip(1.25 - j / 150, 0, 1); zapisz(Z * (1 - c) + (Z * (1.12, 1.03, .66) + (8, 6, 0)) * c, f'{cel}/{naz}.webp', 74)     # ciemny las jest na zdjęciu niebieskawy
-    foto('mapa-zdjecie', E0, N1, SZ, WY, PM); foto('blisko-zdjecie', WE[0], WE[1] + WE[3], WE[2], WE[3], 1.5)
+    # zdjęcia do oglądania robi tools/foto.py (stąd zostają tylko kolory drzew i dachów)
     # kolory drzew w kaflach lidar.py z tego samego zdjęcia, żeby z bliska i z daleka las był taki sam
     for p in glob.glob(f'{cel}/*_*.bin'):
         i, j = map(int, os.path.basename(p)[:-4].split('_')); _, o, b = L.czytaj_kafel(p); o += 256; D = np.frombuffer(b[o:], np.dtype([('x', '<u2'), ('y', '<u2'), ('h', 'u1'), ('r', 'u1'), ('c', 'u1', 3)])).copy()

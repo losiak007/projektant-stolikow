@@ -5,26 +5,39 @@ Strona `public/tor/las.html` (kod: `mapa.js`, dostęp do danych: `las.js`). Obsz
 ## Trzy poziomy terenu
 | Poziom | Siatka | Skąd | Gdzie |
 |---|---|---|---|
-| dokładny | 0,25 m (siatka 0,5 m, cieniowanie 0,25 m) | chmura punktów LIDAR 2022 (GUGiK), `tools/lidar.py`, potem `tools/rzezba25.py` | pas przy singlach i Bike Park oraz przy innych ścieżkach rowerowych z OpenStreetMap, a wokół Bike Parku cały kwadrat ok. 0,9 × 1 km, razem 1452 kafle po 64 m |
+| dokładny | 0,25 m (siatka 0,25 m do 80 m od środka widoku, dalej 0,5 m; cieniowanie 0,25 m) | chmura punktów LIDAR 2022 (GUGiK), `tools/lidar.py`, potem `tools/rzezba25.py` | pas przy singlach i Bike Park oraz przy innych ścieżkach rowerowych z OpenStreetMap, a wokół Bike Parku cały kwadrat ok. 0,9 × 1 km i cała okolica Gubałówki ok. 1,4 × 1,4 km, razem 1826 kafli po 64 m |
 | średni | 1 m (siatka 2 m, cieniowanie 1 m) | NMT 1 m z nalotu 2022, luki z 2019 | cały obszar, 481 kafli po 512 m |
 | ogólny | 10 m | jak wyżej | cały obszar, `przeglad.bin` |
 
 ## Zmierzona dokładność
-- Kafle 0,25 m, sprawdzian na co dziesiątym punkcie odłożonym przed liczeniem: błąd średniokwadratowy 2,5 cm, 95% punktów do 5,0 cm (1452 kafle, 1,30 mln punktów).
+- Kafle 0,25 m, sprawdzian na co dziesiątym punkcie odłożonym przed liczeniem: błąd średniokwadratowy 2,5 cm, 95% punktów do 5,0 cm (1452 kafle, 1,30 mln punktów). Dołożone 374 kafle wokół Gubałówki: 2,5 cm i 5,1 cm (1,66 mln punktów).
+- Siatka 0,5 m rysowana wcześniej przy kamerze gubiła względem danych do 5 cm (99% oczek), na krawędziach miejscami ponad 40 cm. Dlatego z bliska jest teraz pełne 0,25 m.
 - Te same punkty, stara i nowa metoda (48 833 punkty z arkusza koło Garbatej i Celestynki): wszędzie 2,8 → 2,2 cm, na ostrych formach (10% najostrzejszych) 4,4 → 2,9 cm.
 - Sprawdzone i odrzucone: dołożenie nalotu 2019 do 2022 pogarsza wynik (2,1 → 2,7 cm), drugi przebieg z odrzucaniem punktów odstających nic nie zmienia, gęstsza siatka niż 0,25 m też nie.
 - NMT 1 m względem dawnych kafli 0,5 m: 2022 5,5 cm, 2019 6,4 cm.
 - To zgodność z samą chmurą punktów. Błąd całego nalotu względem terenu trzeba sprawdzić w lesie łatą.
 - Nalot z września 2024 ma liście i w Bike Parku tylko 2–3 punkty gruntu na m², dlatego grunt bierzemy z marca 2022. Co usypano później, tego nie widać.
 - Pień może stać 1–2 m od czubka korony. Na mapie drzewo wypadające na ścieżce jest odsunięte na jej skraj; projektant dostaje pozycje nieprzesunięte.
-- Single to ślady GPS (kilka metrów). Trasy Bike Parku: patrz niżej.
+- Single: patrz niżej. Trasy Bike Parku: patrz niżej.
 
 ## Bike Park Warszewo
 - `tools/bikepark.py osie`: tablica Bike Parku ma błąd do kilkunastu metrów, a rynienki tras widać na rzeźbie z lasera. Punkty pośrednie wskazano ręcznie, linię między nimi program prowadzi dnem rynienki. Tak ułożone są trasy 1, 3–6, 9–12, 14 i 15. Pozostałe (2, 7, 8, 13, 16–19 i druga odnoga 12) nie mają czytelnego śladu i zostają z tablicy, na mapie z dopiskiem „z tablicy”. Które ślady to które trasy, trzeba potwierdzić w terenie.
 - `tools/bikepark.py bandy`: filtr gruntu GUGiK wyciął czubki band i progi hopek, bo wyglądały jak przedmioty na ziemi. Wróciło 18 miejsc (486 punktów), 16–61 cm nad dziurawą powierzchnią. Laser nie odróżni ziemi od drewna, więc część może być drewniana. Jeden klocek obok trasy pominięty, bo nie wiadomo, co to.
 - Kolejność: `dane-stowarzyszenia.py`, `lidar.py`, `rzezba25.py`, na końcu `bikepark.py osie` i `bikepark.py bandy`.
 
+## Single w śladach z lasera
+- `tools/slady.py wstaw tools/single-w-sladach.json`: gdzie na rzeźbie widać rynienkę ścieżki, linia leży na jej dnie. Reszta to dalej linia z mapy stowarzyszenia, z błędem do kilku metrów. Śladem idzie: Julietta 1 87%, Julietta 3 79%, L2 79%, Gwiazda 69%, Leśny Drapak 44%, Garbata 37%, Celestynka 21%, Julietta 2 13%.
+- Wybór rynienki sprawdzono z przejazdami, żeby linia nie wskoczyła na drogę obok. Wąwóz przy Celestynce i odcinki przy drogach wykluczono ręcznie.
+- Kumak powstał jesienią 2026, po skanie z marca 2022: linia jest z mapy, a rzeźba pokazuje teren sprzed budowy.
+- `tools/progi.py`: bandy i hopki wycięte przez filtr gruntu, jak w Bike Parku, tylko na całej długości tras. Z 33 podejrzanych miejsc wróciło 7 gładkich garbów (13–19 cm). Reszta to raczej krzaki i kłody.
+- Kolejność: `dane-stowarzyszenia.py`, `lidar.py`, `rzezba25.py`, `progi.py`, `slady.py wstaw`.
+
+## Zdjęcia lotnicze
+- Własne: `tools/foto.py`, ortofotomapa GUGiK z 30 marca 2021 (piksel 5 cm, bez liści; północny zachód z marca 2020, 25 cm, kolory dopasowane). Kafle `f/` 12,5 cm, `fr/` 50 cm, cały obszar `mapa-wiosna.webp` 3 m.
+- Pozostałe lata wczytuje przeglądarka prosto z Geoportalu (usługa StandardResolutionTime). Rok w usłudze znaczy „stan na 1 stycznia”: TIME=2023 daje nalot z marca 2022, 2024 z maja 2023, 2026 z czerwca 2025. Brakujące arkusze usługa uzupełnia starszymi, stąd widoczne łaty.
+
 ## Jak rysujemy, żeby było widać formy
+- „Warstwice": co 25, 5 i 1 m, wysokości na liniach dopisuje `poziomice.js`.
 - „Wyostrzenie form": otwartość dodatnia minus ujemna w 8 kierunkach, dwie skale (1–3 m i 5–12 m). Grzbiet jaśnieje, rynna ciemnieje niezależnie od strony światła. Liczone w tle (`robot.js`).
 - „Nachylenie stoków": spadek terenu z promieniem 3 m, progi 4, 10, 30 i 50%.
 - „Woda po ulewie": powierzchnia zlewni co 2 m, `tools/woda.py`. Nie wie o przepustach i wsiąkaniu.
