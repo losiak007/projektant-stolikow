@@ -13,6 +13,7 @@ import { szkic } from "./szkic.js";
 import { sterowanie } from "./dotyk.js";
 import { Napisy } from "./napisy.js";
 import { Poziomice } from "./poziomice.js";
+import { budynki3d } from "./budynki.js";
 import { zielen, lisciasty, zRysunkiem, lesnaZiemia, podKoronami, uPl, Pole } from "./liscie.js";
 const $ = id => document.getElementById(id), n1 = (v, d = 1) => v.toFixed(d).replace(".", ","), ogr = (v, a, b) => Math.min(b, Math.max(a, v)), G = 9.81;
 const los = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -174,22 +175,22 @@ function cokol() {
 }
 
 /* ---------- budynki: obrys z BDOT10k, wysokość okapu i kalenicy z lasera ---------- */
-let bud = null; const mBud = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-mBud.onBeforeCompile = q => { Object.assign(q.uniforms, { uEx, uZ: W.budynki.v }); q.vertexShader = q.vertexShader.replace("#include <common>", "#include <common>\nattribute float aB;uniform float uEx,uZ;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y=aB*uEx+position.y*uZ-(1.-uZ)*3.;"); };
+let bud = null, bud3 = null; const uMapa = { value: 1 }, mBud = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+mBud.onBeforeCompile = q => { Object.assign(q.uniforms, { uEx, uZ: W.budynki.v, uMs: { value: bud3.maska }, uMq: { value: new T.Vector4(...bud3.siatkaMaski) } }); q.vertexShader = q.vertexShader.replace("#include <common>", "#include <common>\nattribute float aB;attribute vec2 aO;uniform float uEx,uZ;uniform sampler2D uMs;uniform vec4 uMq;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y=aB*uEx+position.y*uZ-(1.-uZ)*3.;").replace("#include <project_vertex>", "#include <project_vertex>\nif(texture2D(uMs,vec2((aO.x-uMq.x)*uMq.z,(uMq.y-aO.y)*uMq.w)).r>.5)gl_Position=vec4(0.,0.,-2.,1.);"); };
 async function budujBudynki() {
-  const B = await D.budynki(P), G = new Map(); bud = new T.Group();
+  bud3 = budynki3d({ s, P, SE, SN, uEx, uZ: W.budynki.v, uSl, uMapa, slaby }); const B = await D.budynki(P), G = new Map(); bud = new T.Group();
   for (const q of B) {
-    const p = q.p.map(([e, n]) => [e - SE, SN - n]), kk = `${Math.floor(p[0][0] / 1500)}_${Math.floor(p[0][1] / 1500)}`; if (!G.has(kk)) G.set(kk, { V: [], N: [], C: [], B: [] }); const g = G.get(kk), baza = P.h(q.p[0][0], q.p[0][1]);
+    const p = q.p.map(([e, n]) => [e - SE, SN - n]), kk = `${Math.floor(p[0][0] / 1500)}_${Math.floor(p[0][1] / 1500)}`; if (!G.has(kk)) G.set(kk, { V: [], N: [], C: [], B: [], O: [] }); const g = G.get(kk), baza = P.h(q.p[0][0], q.p[0][1]), ox = p.reduce((a, b) => a + b[0], 0) / p.length, oz = p.reduce((a, b) => a + b[1], 0) / p.length;
     let A = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; A += a[0] * b[1] - b[0] * a[1]; }); if (A < 0) p.reverse();
     const sc = 0.82 + 0.16 * los(p[0][0], p[0][1]), wal = [sc * 0.8, sc * 0.76, sc * 0.68], rc = new T.Color().setRGB(q.c[0] / 255 * 1.12, q.c[1] / 255 * 1.05, q.c[2] / 255, T.SRGBColorSpace), da = [rc.r, rc.g, rc.b];
-    const tr = (a, b, c, k) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n) || 1; for (const t of [a, b, c]) { g.V.push(...t); g.N.push(n[0] / l, n[1] / l, n[2] / l); g.C.push(...k); g.B.push(baza); } };
+    const tr = (a, b, c, k) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n) || 1; for (const t of [a, b, c]) { g.V.push(...t); g.N.push(n[0] / l, n[1] / l, n[2] / l); g.C.push(...k); g.B.push(baza); g.O.push(ox, oz); } };
     const o = (a, h) => [a[0], h, a[1]]; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; tr(o(a, -4), o(b, q.ok), o(b, -4), wal); tr(o(a, -4), o(a, q.ok), o(b, q.ok), wal); });
     if (q.ka > q.ok + 0.5) {                                     // kalenica wzdłuż najdłuższej ściany, każda ściana dostaje swoją połać
       let m = [0, 0, 1]; p.forEach((a, i) => { const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > m[0]) m = [l, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; }); const [, ux, uz] = m, S = p.map(a => a[0] * ux + a[1] * uz), T2 = p.map(a => -a[0] * uz + a[1] * ux), t = (Math.min(...T2) + Math.max(...T2)) / 2, k = i => [S[i] * ux - t * uz, q.ka, S[i] * uz + t * ux];
       p.forEach((a, i) => { const j = (i + 1) % p.length, b = p[j]; tr(o(a, q.ok), k(j), o(b, q.ok), da); tr(o(a, q.ok), k(i), k(j), da); });
     } else for (const [a, b, c] of T.ShapeUtils.triangulateShape(p.map(a => new T.Vector2(a[0], a[1])), [])) tr(o(p[a], q.ok), o(p[c], q.ok), o(p[b], q.ok), da);
   }
-  for (const g of G.values()) { const b = new T.BufferGeometry(); for (const [k, a, n] of [["position", g.V, 3], ["normal", g.N, 3], ["color", g.C, 3], ["aB", g.B, 1]]) b.setAttribute(k, new T.Float32BufferAttribute(a, n)); b.computeBoundingSphere(); b.boundingSphere.radius += 300; bud.add(new T.Mesh(b, mBud)); }
+  for (const g of G.values()) { const b = new T.BufferGeometry(); for (const [k, a, n] of [["position", g.V, 3], ["normal", g.N, 3], ["color", g.C, 3], ["aB", g.B, 1], ["aO", g.O, 2]]) b.setAttribute(k, new T.Float32BufferAttribute(a, n)); b.computeBoundingSphere(); b.boundingSphere.radius += 300; bud.add(new T.Mesh(b, mBud)); }
   s.add(bud);
 }
 
@@ -238,8 +239,8 @@ $("w-zdj").innerHTML = ZDJ.map((q, i) => `<option value="${i}">${q[0]}</option>`
 function foty(t) {
   if (t - fotoT < 200 || (slaby && t - ruchT < 200)) return; fotoT = t; const uz = new Set(), jest = tryb !== "jazda" && W.zdjecie.v.value + W.zdjecie.cel > 0, rok = ZDJ[zdj][1], MB = rok ? 128 : 64, c = st.target;
   const daj = (m, x, z, b, pelne = false) => {                                          // zdjęcie o boku b pod punktem (x, z), w metrach PUWG
-    const i = Math.floor(x / b), j = Math.floor(z / b), n = `${pelne ? "5cm" : b}|${i}|${j}`; uz.add(n); let q = foto.get(n);
-    if (!q) { if (fotoN >= (slaby ? 3 : rok ? 4 : 6)) return false; q = { t: null }; foto.set(n, q); fotoN++; const w = q; (pelne ? zGeoportalu(2022, i * b, j * b, b, b, slaby ? 1024 : 1280, slaby ? 1024 : 1280) : rok ? zGeoportalu(rok, i * b, j * b, b, b, 1024, 1024) : teks(`${b === 64 ? "f" : "fr"}/${i}_${j}`)).then(o => { if (foto.get(n) !== w) return o.dispose(); w.t = o; }, () => {}).finally(() => fotoN--); }
+    const i = Math.floor(x / b), j = Math.floor(z / b), bb = b === 64 && W.budynki.cel, n = `${pelne ? "5cm" : b}|${i}|${j}${bb ? "|b" : ""}`; uz.add(n); let q = foto.get(n);
+    if (!q) { if (fotoN >= (slaby ? 3 : rok ? 4 : 6)) return false; q = { t: null }; foto.set(n, q); fotoN++; const w = q; (pelne ? zGeoportalu(2022, i * b, j * b, b, b, slaby ? 1024 : 1280, slaby ? 1024 : 1280) : rok ? zGeoportalu(rok, i * b, j * b, b, b, 1024, 1024) : teks(`${b === 64 ? "f" : "fr"}/${i}_${j}`)).then(o => bb && bud3 ? bud3.zalataj(o, i, j, pelne) : o).then(o => { if (foto.get(n) !== w) return o.dispose(); w.t = o; }, () => {}).finally(() => fotoN--); }
     if (!q.t) return false; const w = m.wl; w.uFt.value = q.t; w.uFq.value.set(i * b - SE, SN - (j + 1) * b, 1 / b); w.uFm.value = pelne ? 2 : 1; return true; };
   const kol = (M, b, mat) => [...M].filter(q => mat(q[1])).map(([k, q]) => { const [i, j] = k.split("_").map(Number), x = (i + 0.5) * b, z = (j + 0.5) * b; return [Math.hypot(x - SE - c.x, SN - z - c.z), x, z, mat(q)]; }).sort((a, b2) => a[0] - b2[0]);
   if (jest) { const B = kol(blisko, 64, q => q.mat); for (const [, x, z, m] of kol(rzez, 512, q => q.material)) daj(m, x, z, 512); for (const [d, x, z, m] of B) if ((d > (slaby ? 170 : 330) || !daj(m, x, z, MB)) && !daj(m, x, z, 512)) m.wl.uFm.value = 0;
@@ -555,7 +556,7 @@ function klatka() {
     sl.target.position.copy(st.target); sl.position.copy(st.target).add(vv.copy(uSl.value).setY(Math.max(0.35, uSl.value.y)).multiplyScalar(110)); sl.target.updateMatrixWorld();
   }
   if (tryb === "jazda" && J?.O) { const q = punkt(J.s + RR * 0.5, 0); posiejRuno(q.x, q.z, W.krzaki.v.value > 0.5); } else posiejRuno(st.target.x, st.target.z, W.krzaki.v.value > 0.5 && ex === 1 && cam.position.distanceTo(st.target) < 90);
-  szk.klatka(); goniWarstwy(dt); kop.position.copy(cam.position); tlo.position.copy(cam.position); if (!rysowac(t)) return; r.render(s, cam); ulozEtykiety(); if (tryb !== "jazda") widok.pokaz();
+  uMapa.value = tryb === "jazda" ? 0 : 1; bud3?.klatka(t, st.target, tryb === "jazda" ? 0 : cam.position.distanceTo(st.target), W.budynki.cel > 0); szk.klatka(); goniWarstwy(dt); kop.position.copy(cam.position); tlo.position.copy(cam.position); if (!rysowac(t)) return; r.render(s, cam); ulozEtykiety(); if (tryb !== "jazda") widok.pokaz();
 }
 // telefon i tablet: w ruchu mapa ma niższą rozdzielczość, a gdy stoi, pełną i tylko kilkanaście klatek na sekundę
 function rysowac(t) {
@@ -579,5 +580,5 @@ async function start() {
   cam.position.set(-5200, 9800, 15500); st.target.set(-300, 0, 600); st.update(); $("lad").hidden = true; klatka();
   const m = location.hash.match(/^#(jedz|tu)=(\d+)(?:,(\d+))?/), l = location.hash.match(/^#szkic=([\w-]+)$/); if (l) try { await szk.zLinku(l[1]); const o = szk.stan.O; lec((o[0].x + o.at(-1).x) / 2, (o[0].z + o.at(-1).z) / 2, Math.max(200, szk.stan.oc.dl * 1.1)); return; } catch (e) { console.error(e); kom("Ten link jest uszkodzony."); } if (m?.[1] === "jedz" && trasy[+m[2]]) ustawJazde(+m[2], +(m[3] ?? 0)); else if (m?.[1] === "tu") { lec(+m[2] - SE, SN - m[3], 260); karta(+m[2] - SE, SN - m[3]); } else { const c = naO(trasy[wyb].O, trasy[wyb].dl); lec(c.x * 0.4, c.z * 0.4, 7600, 2.0, 0.72, 3200); }
 }
-window.__las = { r, s, cam, blisko, widok, wolne: () => wolne, get szk() { return szk; }, get nap() { return nap; }, get stan() { return { P, trasy, J, blisko, cam, st, s, r, ex, tryb }; }, krokJazdy, jazda, klucze: kl2 };
+window.__las = { st, get bud3() { return bud3; }, r, s, cam, blisko, widok, wolne: () => wolne, get szk() { return szk; }, get nap() { return nap; }, get stan() { return { P, trasy, J, blisko, cam, st, s, r, ex, tryb }; }, krokJazdy, jazda, klucze: kl2 };
 start().catch(e => { console.error(e); $("lad").hidden = false; $("lad").firstElementChild.textContent = `Las się nie wczytał. ${e.message}`; });

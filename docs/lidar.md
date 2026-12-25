@@ -63,3 +63,10 @@ Skrypt odmawia pracy, gdy w obrysie brakuje więcej niż 0,2% wysokości. Arkusz
 Reszta obszaru nie mieści się w limicie 20 tys. plików na serwerze ani rozsądnie w repo, więc `tools/paki.py` skleja kafle po 4 × 4
 (256 m) w `public/tor/dane/las/pak/`: `t/` teren, `f/` zdjęcia, `index.json` z maską 16 bitów. Katalog jest w `.gitignore`.
 Wgrywanie zawsze przez `tools/wgraj.sh`, bo samo `git archive` pominęłoby te kafle. Bez `pak/` mapa działa, tylko dokładnych miejsc jest mniej.
+
+## Budynki z bliska (bud/)
+Na razie próba na części Warszewa (1266 budynków). `tools/dachy.py` dzieli punkty lasera z klasy „budynek” na płaszczyzny połaci i składa z nich
+wielokąty o wspólnych krawędziach, do tego kominy. Ściany stoją na obrysie z BDOT10k, a tam, gdzie go nie ma, na brzegu dachu.
+Dachówka pochodzi ze zdjęcia lotniczego. Samolot widzi domy z ukosa, więc dla każdego domu liczymy, o ile metrów na metr wysokości zdjęcie jest
+przesunięte, i prostujemy je. Ta sama liczba mówi, gdzie na ziemi leży „rozlany” dach: tam idzie łata z najbliższego otoczenia (`…g.webp`).
+Okna i ich rozstaw są umowne, bo elewacji z góry prawie nie widać. Kolor tynku to przybliżenie ze zdjęcia. Rysuje to `public/tor/budynki.js`.
