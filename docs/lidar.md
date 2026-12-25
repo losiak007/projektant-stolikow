@@ -58,3 +58,8 @@ Skrypt odmawia pracy, gdy w obrysie brakuje więcej niż 0,2% wysokości. Arkusz
 
 ## Projektant
 `./#tu=E,N` (PUWG 1992) otwiera projektanta w tym miejscu: `wycinek()` daje teren 160 × 160 m co 0,5 m i drzewa. Panel liczy drzewa bliżej niż metr od krawędzi linii.
+
+## Kafle spoza Gita (pak/)
+Reszta obszaru nie mieści się w limicie 20 tys. plików na serwerze ani rozsądnie w repo, więc `tools/paki.py` skleja kafle po 4 × 4
+(256 m) w `public/tor/dane/las/pak/`: `t/` teren, `f/` zdjęcia, `index.json` z maską 16 bitów. Katalog jest w `.gitignore`.
+Wgrywanie zawsze przez `tools/wgraj.sh`, bo samo `git archive` pominęłoby te kafle. Bez `pak/` mapa działa, tylko dokładnych miejsc jest mniej.

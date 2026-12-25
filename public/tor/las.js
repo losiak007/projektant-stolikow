@@ -9,7 +9,19 @@ export async function rozpakuj(plik) {
 }
 export const json = async plik => { const o = await fetch(new URL(plik, KAT)); if (!o.ok) throw new Error(`Nie wczytał się plik ${plik}.`); return o.json(); };
 export const adresLasu = plik => new URL(plik, KAT).href;
-export async function indeks() { return idx ??= await json("index.json").catch(() => ({ kafle: {} })); }
+// Kafle spoza Gita są sklejone po 4 × 4 w pak/ (tools/paki.py). Gdy tego katalogu nie ma, mapa działa dalej, tylko mniej miejsc ma teren co 25 cm.
+const PAK = new Map(), paki = { t: new Map(), f: new Map() };
+export async function indeks() {
+  return idx ??= await Promise.all([json("index.json").catch(() => ({ kafle: {} })), json("pak/index.json").catch(() => ({}))]).then(([I, Q]) => { for (const [k, m] of Object.entries(Q)) { const [a, b] = k.split("_").map(Number); for (let q = 0; q < 16; q++) if (m >> q & 1) { const kk = `${a * 4 + q % 4}_${b * 4 + (q >> 2)}`; if (!Object.hasOwn(I.kafle, kk)) { I.kafle[kk] = [2022]; PAK.set(kk, [k, q]); } } } return I; });
+}
+async function zPaku(d, k) {
+  const [p, q] = PAK.get(k), M = paki[d]; let o = M.get(p); if (o) M.delete(p); else { o = fetch(new URL(`pak/${d}/${p}.bin`, KAT)).then(r => { if (!r.ok) throw new Error("Nie wczytał się kawałek terenu."); return r.arrayBuffer(); }); o.catch(() => M.delete(p)); } M.set(p, o); if (M.size > 14) M.delete(M.keys().next().value);
+  const B = await o, L = new Uint32Array(B, 0, 16); let od = 64; for (let i = 0; i < q; i++) od += L[i]; if (!L[q]) throw new Error("Brak kafla."); return new Blob([new Uint8Array(B, od, L[q])]);
+}
+export const wPaku = k => PAK.has(k);
+export const zdjecieZPaku = k => zPaku("f", k);
+// telefon nie może trzymać całego lasu naraz: najdalsze kafle wypadają z pamięci
+export function odchudz(E, N, ile) { if (kafle.size <= ile) return; const L = [...kafle].map(([k, q]) => [Math.hypot((q.i + 0.5) * KAFEL - E, (q.j + 0.5) * KAFEL - N), k]).sort((a, b) => b[0] - a[0]); for (const [d, k] of L.slice(0, kafle.size - Math.round(ile * 0.8))) if (d > 900) kafle.delete(k); oI = NaN; oK = null; }
 export function czytajKafel(buf, i, j) {
   const d = new DataView(buf); if (d.getUint8(0) !== 76 || d.getUint8(1) !== 83 || d.getUint8(2) !== 50) throw new Error("Plik terenu jest uszkodzony.");
   const rok = 2000 + d.getUint8(3), baza = d.getInt32(4, true), n = d.getUint16(8, true), R = new Uint8Array(buf, 12, 2 * OCZ * OCZ), H = new Float32Array(OCZ * OCZ);
@@ -24,7 +36,7 @@ export const klucz = (E, N) => `${Math.floor(E / KAFEL)}_${Math.floor(N / KAFEL)
 export const kafelZ = k => kafle.get(k);
 export async function wczytajKafel(k) {
   if (kafle.has(k)) return kafle.get(k); if (wToku.has(k)) return wToku.get(k);
-  const o = (async () => { const I = await indeks(); if (!Object.hasOwn(I.kafle, k)) return null; const [i, j] = k.split("_").map(Number), q = czytajKafel(await rozpakuj(`${k}.bin`), i, j); kafle.set(k, q); return q; })();
+  const o = (async () => { const I = await indeks(); if (!Object.hasOwn(I.kafle, k)) return null; const [i, j] = k.split("_").map(Number), q = czytajKafel(PAK.has(k) ? await new Response((await zPaku("t", k)).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : await rozpakuj(`${k}.bin`), i, j); kafle.set(k, q); return q; })();
   wToku.set(k, o); try { return await o; } finally { wToku.delete(k); }
 }
 // wysokość w dowolnym punkcie z wczytanych kafli (dwuliniowo, też na szwach); NaN = nie ma danych

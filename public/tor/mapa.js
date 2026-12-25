@@ -120,7 +120,7 @@ const GRUPY = [["SO", "Sosna", "#d9a441"], ["BK", "Buk", "#5aa469"], ["DB", "Dę
 const grupa = g => g.startsWith("DB") ? 2 : g === "MD" || g === "DG" || g === "JD" ? 5 : Math.max(0, GRUPY.findIndex(q => q[0] === g)) || (g === "SO" ? 0 : 6), GN = { SO: "sosna", BK: "buk", "DB.S": "dąb szypułkowy", "DB.B": "dąb bezszypułkowy", "DB.C": "dąb czerwony", OL: "olsza", BRZ: "brzoza", TP: "topola", AK: "robinia", MD: "modrzew", "ŚW": "świerk", KSZ: "kasztanowiec", WB: "wierzba" };
 let DS = null; const drzewostan = (E, N) => { if (!DS) return null; const i = Math.floor((E - P.E0) / DS.krok), j = Math.floor((P.N1 - N) / DS.krok), v = i < 0 || j < 0 || i >= DS.nx || j >= DS.nz ? 0 : DS.R[j * DS.nx + i]; return v && v < 65535 ? DS.lista[v - 1] : null; };
 const wObrysie = (x, z) => { let c = false; for (let i = 0, j = obr.length - 1; i < obr.length; j = i++) { const [a, b] = obr[i], [d, e] = obr[j]; if ((b > z) !== (e > z) && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; };
-const teks = n => new T.TextureLoader().loadAsync(D.adresLasu(`${n}.webp`)).then(t => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; });
+const teks = async n => { const k = n.startsWith("f/") && n.slice(2), ad = k && D.wPaku(k) ? URL.createObjectURL(await D.zdjecieZPaku(k)) : D.adresLasu(`${n}.webp`), t = await new T.TextureLoader().loadAsync(ad).finally(() => { if (ad.startsWith("blob:")) URL.revokeObjectURL(ad); }); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 // spadki wschód i południe, drobne formy, woda: cztery szare obrazki w jednej teksturze
 async function spadki() {
   const L = await Promise.all(["n-x", "n-z", "n-f", "n-w"].map(async n => { const o = await fetch(D.adresLasu(`${n}.webp`)); if (!o.ok) throw new Error("Nie wczytała się rzeźba."); return createImageBitmap(await o.blob()); })), k = slaby ? 2 : 1, w = Math.round(L[0].width / k), h = Math.round(L[0].height / k), c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", { willReadFrequently: true }), B = new Uint8Array(w * h * 4);
@@ -347,7 +347,7 @@ async function dograj(x, z, prom = PROM) {                       // kafle wokó�
     let mat = null; if (!q.map && tryb !== "jazda") { const ob = await obrazZRobota(D.kafelZZapasem(q, 49, (e, n) => wys(e - SE, SN - n)), 258, 48, 0.25); if (nr !== dogr || blisko.has(k)) { ob.dispose(); continue; } mat = matR(1, { uTn: { value: ob }, uT0: { value: new T.Vector3(q.i * 64 - SE - 0.25, SN - (q.j + 1) * 64 - 0.25, 1 / 64.5) }, uGr: { value: 2 }, ...bezFoty() }); }   // obraz co 0,25 m, liczony w tle
     const m = await siatkaKafla(q, !!mat, odl < gesto() && prom <= 260); if (nr !== dogr || blisko.has(k)) { m.geometry.index = null; m.geometry.dispose(); mat?.wl.uTn.value.dispose(); mat?.dispose(); break; } const d = ub ? drzewaKafla(l) : null; teren.add(m); if (d) s.add(d); blisko.set(k, { m, d, l, mat, map: q.map }); if (mat) m.material = mat; lodKafla(blisko.get(k), odl); zazn(k, d ? 255 : 210); zm = true; await oddech();
   }
-  if (zm && nr === dogr) { sciezki(); }
+  if (nr === dogr && tryb !== "jazda") D.odchudz(E, N, slaby ? 420 : 1600); if (zm && nr === dogr) { sciezki(); }
 }
 const zazn = (k, v) => { const [i, j] = k.split("_").map(Number), a = i - KI0, b = j - KJ0; if (a >= 0 && b >= 0 && a < mw && b < mh) { maska.image.data[b * mw + a] = v; maska.needsUpdate = true; } };
 
