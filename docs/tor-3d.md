@@ -94,7 +94,8 @@ Mapa lasu z LIDAR-u i przejście do projektanta (`#tu=E,N`): [`lidar.md`](lidar.
 - `mapa.js` scena, warstwy, jazda; `las.js` dane i obliczenia terenu; `robot.js` obrazy rzeźby w tle; `liscie.js` rośliny rysowane z kodu; `rider.js` ludzik.
 - `przebieg.js` ocena trasy i podpowiedź przebiegu (progi z IMBA: do 15%, średnio poniżej 10%, zasada połowy stoku); `szkic.js` panele „Sprawdź singiel", „Nowy przebieg", „Porównaj trasy" i wczytywanie GPX.
 - Ślad dłuższy niż 6 km po lesie to cała jazda: trafia na wspólną warstwę „Moje jazdy" (im więcej jazd, tym ciemniejsza linia, `narysujJazdy`), nie na listę.
-- Wczytane ślady i szkice siedzą tylko w `localStorage` przeglądarki. Nieoficjalnych tras nie dodajemy do repo ani na stronę bez decyzji Tomka; pliki do użytku własnego leżą w `prywatne/` (poza gitem).
+- Wczytane ślady i szkice siedzą tylko w `localStorage` przeglądarki. Pliki do użytku własnego leżą w `prywatne/` (poza gitem).
+- „Inne trasy": 30 nieoficjalnych tras, publiczne decyzją Tomka z 25.12.2026. `tools/inne-trasy.py` robi z nich `dane/las/inne-trasy.json`: nazwa, długość i linia (ślad na skanie, dalej uśrednione przejazdy albo OpenStreetMap). Pojedynczych jazd, dat i czasów tam nie ma i nie dodajemy ich.
 - Link do szkicu: `#szkic=…` (cała trasa jest w linku, nic nie idzie na serwer).
 - Drzewa ze średniej odległości są celowo kanciaste, a las rozsuwa się przy trasach. Tomek to zatwierdził 25.12.2026.
 

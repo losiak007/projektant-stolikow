@@ -167,4 +167,9 @@ const pr = dl => ({ typ: "prosta", dl });
   ok("ulice: wszystko na mapie", !poza && U.l.length > 3000 && U.n.length > 1000, `${U.l.length} odcinków, ${U.n.length} napisów`);
   const zakaz = [...U.n, ...U.p].map(q => q[0]).filter(n => /hash|singiel|singl|\(z jazd\)|bez nazwy/i.test(n)); ok("ulice: bez nazw singli", !zakaz.length, zakaz.join());
 }
+{ // inne trasy: na mapie, bez niczego poza nazwą, długością i linią
+  const { readFileSync } = await import("node:fs"), I = JSON.parse(readFileSync(new URL("../public/tor/dane/las/inne-trasy.json", import.meta.url))), P = JSON.parse(readFileSync(new URL("../public/tor/dane/las/przeglad.json", import.meta.url)));
+  let zla = 0; for (const t of I) { let a = 0, b = 0, m = 0; for (let i = 0; i < t.l.length; i += 2) { a += t.l[i]; b += t.l[i + 1]; if (i) m += Math.hypot(t.l[i], t.l[i + 1]) / 10; if (a < 0 || b < 0 || a > P.bokX * 10 || b > P.bokZ * 10) zla++; } if (Math.abs(m - t.m) > 3 + t.m * .01 || Object.keys(t).join() !== "n,m,l") zla++; }
+  ok("inne trasy: na mapie i tylko nazwa, długość, linia", I.length === 30 && !zla, `${I.length} tras`);
+}
 console.log(zle ? `\n${zle} BŁĘDÓW` : "\nWszystko przechodzi"); process.exit(zle ? 1 : 0);

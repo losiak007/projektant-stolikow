@@ -36,8 +36,8 @@ const rozmiar = () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWi
 
 /* ---------- warstwy do zdejmowania ---------- */
 // kolejność od góry; v goni cel, a shadery rysują zdejmowanie: korony odlatują, pnie chowają się w ziemię, zdjęcie zwija się z zachodu
-const WAR = [["trasy", "Nasze trasy"], ["osm", "Ścieżki i drogi leśne"], ["ulice", "Ulice i nazwy"], ["jazdy", "Moje jazdy"], ["nazwy", "Nazwy miejsc"], ["zdjecie", "Zdjęcie lotnicze"], ["budynki", "Budynki"], ["krzaki", "Podrost"], ["pnie", "Pnie"], ["korony", "Korony"], ["gatunki", "Gatunki drzew"], ["warstwice", "Warstwice"], ["splyw", "Woda po ulewie"], ["stoki", "Nachylenie stoków"], ["przesieka", "Przesieka przy trasach"]];
-const WL = ["trasy", "nazwy", "przesieka"], W = Object.fromEntries(WAR.map(([k]) => [k, { cel: +WL.includes(k), v: { value: +WL.includes(k) } }])), czas = { value: 0 }, uEx = { value: ex }, uM = { value: null }, uGa = { value: null }, uRam = { value: new T.Vector4() }, uK0 = { value: new T.Vector2() }, uSl = { value: new T.Vector3() }, uWd = { value: null }, uWr = { value: new T.Vector4(0, 0, 1, 1) }, uKr = { value: null }, uKo = { value: 0 };
+const WAR = [["trasy", "Nasze trasy"], ["inne", "Inne trasy"], ["osm", "Ścieżki i drogi leśne"], ["ulice", "Ulice i nazwy"], ["jazdy", "Moje jazdy"], ["nazwy", "Nazwy miejsc"], ["zdjecie", "Zdjęcie lotnicze"], ["budynki", "Budynki"], ["krzaki", "Podrost"], ["pnie", "Pnie"], ["korony", "Korony"], ["gatunki", "Gatunki drzew"], ["warstwice", "Warstwice"], ["splyw", "Woda po ulewie"], ["stoki", "Nachylenie stoków"], ["przesieka", "Przesieka przy trasach"]];
+const WL = ["trasy", "inne", "nazwy", "przesieka"], W = Object.fromEntries(WAR.map(([k]) => [k, { cel: +WL.includes(k), v: { value: +WL.includes(k) } }])), czas = { value: 0 }, uEx = { value: ex }, uM = { value: null }, uGa = { value: null }, uRam = { value: new T.Vector4() }, uK0 = { value: new T.Vector2() }, uSl = { value: new T.Vector3() }, uWd = { value: null }, uWr = { value: new T.Vector4(0, 0, 1, 1) }, uKr = { value: null }, uKo = { value: 0 };
 const UBIOR = ["budynki", "krzaki", "pnie", "korony", "zdjecie"];
 // Drzewo stoi na wysokości instanceMatrix[3].y × przewyższenie; „dal” znika tam, gdzie leży dokładny kafel.
 function zdejmowalny(m, w, jak, dal = false) {
@@ -48,7 +48,7 @@ function zdejmowalny(m, w, jak, dal = false) {
     }`); }; m.customProgramCacheKey = () => `z-${w}-${jak}-${dal}`; return m;
 }
 function ustawWarstwy(o) {
-  ostSr = null; for (const [k, v] of Object.entries(o)) if (W[k]) W[k].cel = v ? 1 : 0; panelWarstw(); dociagnij(); if (o.trasy != null) sciezki(); }
+  ostSr = null; for (const [k, v] of Object.entries(o)) if (W[k]) W[k].cel = v ? 1 : 0; panelWarstw(); dociagnij(); if (o.trasy != null || o.inne != null) { sciezki(); if (o.inne != null) przesieka(); } }
 let tokS = null; const uSc = { value: null };
 // ścieżki z OpenStreetMap jako pole odległości: R drogi leśne, G ścieżki, B szlaki i drogi rowerowe. Dzięki temu linia jest ostra z daleka i z bliska.
 const teksSciezek = () => tokS ??= D.json("sciezki.json").then(d => {
@@ -271,7 +271,7 @@ const RODZ = { SO: 0, "ŚW": 1, MD: 1, DG: 1, JD: 1, BRZ: 3, TP: 3 }, DOL = [0.6
 // Ślad z GPS i pień z LIDAR-u mają po 1–2 m błędu, więc drzewo wypadające na ścieżce odsuwamy na jej skraj, a krzak pomijamy.
 let osie = null; const oczko = (x, z) => `${Math.floor(x / 4)}_${Math.floor(z / 4)}`;
 function odSciezki(x, z) {
-  if (!osie) { osie = new Map(); for (const t of trasy) for (const q of t.O) { const k = oczko(q.x, q.z); if (!osie.has(k)) osie.set(k, []); osie.get(k).push(q); } }
+  if (!osie) { osie = new Map(); for (const t of [...trasy, ...inne]) for (const q of t.O) { const k = oczko(q.x, q.z); if (!osie.has(k)) osie.set(k, []); osie.get(k).push(q); } }
   let n = null, m = 1e9; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of osie.get(oczko(x + i * 4, z + j * 4)) ?? []) { const d = Math.hypot(x - q.x, z - q.z); if (d < m) { m = d; n = q; } } return [m, n];
 }
 function zeSciezki(drz) {
@@ -324,7 +324,7 @@ async function dograj(x, z, prom = PROM) {                       // kafle wokó�
 const zazn = (k, v) => { const [i, j] = k.split("_").map(Number), a = i - KI0, b = j - KJ0; if (a >= 0 && b >= 0 && a < mw && b < mh) { maska.image.data[b * mw + a] = v; maska.needsUpdate = true; } };
 
 /* ---------- trasy ---------- */
-let trasy = [], wyb = 0;
+let trasy = [], inne = [], wyb = 0; const INNE = "#2f5bd0";
 // ślad GPS drży: gładka oś co 0,5 m
 function gladka(pkt, sig = 3) {
   const O = [pkt[0]]; let ost = pkt[0]; for (const q of pkt) if (Math.hypot(q[0] - ost[0], q[1] - ost[1]) > 0.7) { O.push(q); ost = q; }
@@ -341,7 +341,7 @@ const naO = (O, s) => { let a = 0, b = O.length - 1; if (s <= 0) return O[0]; if
 let grT = null, szerT = 9, szk = null;const mTr = new Map();
 // las rozstępuje się przy trasach, żeby było widać ziemię: jasność = bliskość trasy, oczko 5 m
 function przesieka() {
-  const k = 5, w = Math.round(P.bokX / k), h = Math.round(P.bokZ / k), c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#000"; x.fillRect(0, 0, w, h); x.lineJoin = x.lineCap = "round"; const L = [...trasy.map(t => t.O), ...(szk?.osie() ?? [])];
+  const k = 5, w = Math.round(P.bokX / k), h = Math.round(P.bokZ / k), c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#000"; x.fillRect(0, 0, w, h); x.lineJoin = x.lineCap = "round"; const L = [...trasy.map(t => t.O), ...(W.inne.cel ? inne.map(t => t.O) : []), ...(szk?.osie() ?? [])];
   for (const [sz, j] of [[84, 60], [62, 130], [46, 255]]) { x.strokeStyle = `rgb(${j},${j},${j})`; x.lineWidth = sz / k; for (const O of L) { x.beginPath(); O.forEach((q, i) => { if (i % 6 === 0 || i === O.length - 1) x.lineTo((q.x + P.bokX / 2) / k, (q.z + P.bokZ / 2) / k); }); x.stroke(); } }
   const d = x.getImageData(0, 0, w, h).data, V = new Uint8Array(w * h); for (let q = 0; q < V.length; q++) V[q] = d[4 * q]; uKr.value?.dispose(); const t = new T.DataTexture(V, w, h, 1028, T.UnsignedByteType); t.unpackAlignment = 1; t.magFilter = t.minFilter = 1006; t.needsUpdate = true; uKr.value = t;
 }
@@ -354,10 +354,10 @@ const spod = new Map();
 function sciezki() {
   if (grT) { teren.remove(grT); grT.traverse(q => q.geometry?.dispose()); } grT = new T.Group(); teren.add(grT);
   const zbl = (x, z) => (tryb === "jazda" || szerT <= 1.1) && blisko.has(D.klucz(SE + x, SN - z));
-  trasy.forEach((t, i) => {
+  [...trasy, ...inne].forEach((t, i) => { const wl = t.inna ? W.inne.cel : W.trasy.cel;
     if (!mTr.has(t.kol)) mTr.set(t.kol, new T.MeshBasicMaterial({ color: t.kol, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
-    let cz = [], jak = null; const oddaj = () => { if (cz.length > 1) { if (jak) { const m = wstega(cz, 1.0, 0.04, wys, mSc, 4); m.receiveShadow = true; grT.add(m); if (tryb !== "jazda" && W.trasy.cel) grT.add(wstega(cz, 0.22, 0.12, wys, mTr.get(t.kol))); } else if (W.trasy.cel && tryb !== "jazda") grT.add(wstega(cz.filter((_, k) => k % 4 === 0 || k === cz.length - 1), szerT * (i === wyb ? 1.5 : 1), Math.min(2.2, szerT * 0.4), wys, mTr.get(t.kol), 2)), (() => { if (!spod.has(t.kol)) spod.set(t.kol, new T.MeshBasicMaterial({ color: t.kol, side: T.DoubleSide, transparent: true, opacity: 0.5, depthTest: false })); const m = new T.Mesh(grT.children.at(-1).geometry, spod.get(t.kol)); m.frustumCulled = false; m.renderOrder = 5; grT.add(m); })(); } };
-    if (tryb === "jazda" && !t.wJezdzie) return; for (const q of t.O) { const z = zbl(q.x, q.z); if (z !== jak) { if (cz.length) cz.push(q); oddaj(); cz = []; jak = z; } cz.push(q); } oddaj();
+    let cz = [], jak = null; const oddaj = () => { if (cz.length > 1) { if (jak) { const m = wstega(cz, 1.0, 0.04, wys, mSc, 4); m.receiveShadow = true; grT.add(m); if (tryb !== "jazda" && wl) grT.add(wstega(cz, 0.22, 0.12, wys, mTr.get(t.kol))); } else if (wl && tryb !== "jazda") grT.add(wstega(cz.filter((_, k) => k % 4 === 0 || k === cz.length - 1), szerT * (i === wyb ? 1.5 : t.inna ? 0.7 : 1), Math.min(2.2, szerT * 0.4), wys, mTr.get(t.kol), 2)), (() => { if (!spod.has(t.kol)) spod.set(t.kol, new T.MeshBasicMaterial({ color: t.kol, side: T.DoubleSide, transparent: true, opacity: 0.5, depthTest: false })); const m = new T.Mesh(grT.children.at(-1).geometry, spod.get(t.kol)); m.frustumCulled = false; m.renderOrder = 5; grT.add(m); })(); } };
+    if ((tryb === "jazda" && !t.wJezdzie) || (t.inna && !wl)) return; for (const q of t.O) { const z = zbl(q.x, q.z); if (z !== jak) { if (cz.length) cz.push(q); oddaj(); cz = []; jak = z; } cz.push(q); } oddaj();
   });
   szk?.rysuj();
   if (tryb !== "jazda" && W.trasy.cel) for (const t of M.miejsca.bikepark?.trasy ?? []) { const mat = mTr.get(t.kolor) ?? mTr.set(t.kolor, new T.MeshBasicMaterial({ color: t.kolor, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })).get(t.kolor); for (const l of przebieg(t)) { const O = l.map(lok).map((q, i, a) => { const b = a[Math.min(a.length - 1, i + 1)], c = a[Math.max(0, i - 1)]; return { x: q[0], z: q[1], a: Math.atan2(b[1] - c[1], b[0] - c[0]) }; }); if (O.length > 1) grT.add(wstega(O, l === t.os ? 0.45 : 0.25, zbl(O[0].x, O[0].z) ? (l === t.os ? 0.12 : 0.2) : 1.2, wys, mat)); } }
@@ -379,6 +379,7 @@ function posiejRuno(x, z, jest) {
 let et = [];
 function etykiety() {
   et = trasy.map(t => { const q = naO(t.O, t.dl / 2); return { x: q.x, z: q.z, t: t.nazwa, k: t.lacz ? "tr lacz" : "tr", p: t.lacz ? 2 : 0 }; });
+  for (const t of inne) { const q = naO(t.O, t.dl / 2); et.push({ x: q.x, z: q.z, t: t.nazwa, k: "inna", w0: "inne", ...(/bez nazwy/.test(t.nazwa) ? { p: 5.5, bl: 900 } : { p: 1, bl: 9000 }) }); }
   const b = M.miejsca.bikepark; if (b) { et.push({ x: b.E0 - SE, z: SN - b.N0, t: b.nazwa, k: "zazn", p: -1 }); for (const t of b.trasy) { const q = lok(znakTrasy(t)); et.push({ x: q[0], z: q[1], t: t.nazwa + (t.os ? "" : " (z tablicy)"), k: "trasa", p: 5, bl: 700 }); } }
   for (const [n, e, nn, r, lu] of P.nazwy) if (r !== "czescMiasta" || lu > 0 || /Skolwin|Stołczyn|Warszewo|Golęcino|Gocław|Bukowo|Żelechowa|Niebuszewo|Niemierzyn|Osów|Głębokie|Jasienica|Mścięcino|Krzekowo/.test(n)) et.push({ x: e - SE, z: SN - nn, t: n, k: r === "miasto" ? "miejsc duze" : "miejsc", p: r === "miasto" ? 0.5 : 1.5, m: 1 });
   et.push(...(szk?.etykiety() ?? []));
@@ -388,7 +389,7 @@ const vv = new T.Vector3();
 function ulozEtykiety() {
   if (cam.near > 0) cam.updateMatrixWorld();
   const zaj = tryb === "jazda" ? [] : ["lewy", "karta", "profil", "leg"].map(i => $(i).getBoundingClientRect()).filter(b => b.width).map(b => [b.left, b.top, b.width, b.height]); zaj.push([0, 0, innerWidth, 48]);
-  for (const e of et) { vv.set(e.x, wys(e.x, e.z) * ex + 6, e.z); const od = vv.distanceTo(cam.position); vv.project(cam); const x = (vv.x + 1) / 2 * innerWidth - e.w / 2, y = (1 - vv.y) / 2 * innerHeight - 26, w = tryb !== "jazda" && W[e.m ? "nazwy" : "trasy"].cel && vv.z < 1 && (!e.bl || od < e.bl) && x > 2 && y > 50 && x + e.w < innerWidth && !zaj.some(z => x < z[0] + z[2] + 4 && x + e.w + 4 > z[0] && y < z[1] + z[3] + 2 && y + 23 > z[1]); e.d.style.visibility = w ? "visible" : "hidden"; if (w) { zaj.push([x, y, e.w, 21]); e.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; } }
+  for (const e of et) { vv.set(e.x, wys(e.x, e.z) * ex + 6, e.z); const od = vv.distanceTo(cam.position); vv.project(cam); const x = (vv.x + 1) / 2 * innerWidth - e.w / 2, y = (1 - vv.y) / 2 * innerHeight - 26, w = tryb !== "jazda" && W[e.w0 ?? (e.m ? "nazwy" : "trasy")].cel && vv.z < 1 && (!e.bl || od < e.bl) && x > 2 && y > 50 && x + e.w < innerWidth && !zaj.some(z => x < z[0] + z[2] + 4 && x + e.w + 4 > z[0] && y < z[1] + z[3] + 2 && y + 23 > z[1]); e.d.style.visibility = w ? "visible" : "hidden"; if (w) { zaj.push([x, y, e.w, 21]); e.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; } }
   poz?.rysuj(cam, st.target, ex, tryb === "jazda" || lotK ? 0 : W.warstwice.v.value, W.zdjecie.v.value * uKz.value > 0.55, zaj, blisko.size && ostSr ? ostSr[2] + blisko.size : 0);
   nap?.rysuj(cam, ex, tryb === "jazda" ? 0 : W.ulice.v.value, zaj);
 }
@@ -407,9 +408,12 @@ $("profil").addEventListener("click", ev => { if (!prof.X) return; if (prof.wl) 
 
 /* ---------- wybór, przelot, karta miejsca ---------- */
 let lotK = null, przel = null;
-const zaznL = () => { const q = szk?.stan, obcy = q && (q.typ === "szkic" || q.nr != null); [...$("lista").children].forEach((b, i) => b.setAttribute("aria-pressed", i === wyb && !obcy)); };   // otwarty własny ślad gasi singiel na liście
+const zaznL = () => { const q = szk?.stan, obcy = q && (q.typ === "szkic" || q.nr != null || q.inna); [...$("inne-l").children].forEach((b, i) => b.setAttribute("aria-pressed", !!q?.inna && q.inna === inne[i])); [...$("lista").children].forEach((b, i) => b.setAttribute("aria-pressed", i === wyb && !obcy)); };   // otwarty własny ślad gasi singiel na liście
 function lista() {
   $("lista").innerHTML = trasy.map((t, i) => `<button aria-pressed="${i === wyb}" data-i="${i}"><i style="background:${t.kol}"></i><span></span><small>ok. ${n1(t.m / 1000)} km</small></button>`).join(""); [...$("lista").children].forEach((b, i) => { b.children[1].textContent = trasy[i].nazwa; b.hidden = trasy[i].lacz; }); zaznL();
+}
+function listaInnych() {
+  $("inne").hidden = !inne.length; $("inne-l").innerHTML = inne.map(t => `<button aria-pressed="false"><i style="background:${t.kol}"></i><span></span><small>ok. ${n1(t.m / 1000)} km</small></button>`).join(""); [...$("inne-l").children].forEach((b, i) => { b.children[1].textContent = inne[i].nazwa; b.onclick = () => { przel = null; if (!W.inne.cel) ustawWarstwy({ inne: true }); szk.sprawdzInna(inne[i]); }; });
 }
 function wybierz(i, leci = true) {
   wyb = i; lista(); profil(); sciezki(); const t = trasy[i], q = P.profil[i]; if (!leci) return; const b = new T.Box3(); t.O.forEach(p => b.expandByPoint(vv.set(p.x, 0, p.z))); const c = b.getCenter(new T.Vector3()); lec(c.x, c.z, Math.max(320, b.getSize(vv).length() * 1.05));
@@ -442,7 +446,7 @@ async function karta(x, z) {
 
 /* ================= JAZDA ================= */
 const kl2 = {}; let J = null, Jg = null, ludz = null, szysz = null, auto = true, kam = 0; const KAM = ["zza pleców", "z siodła", "z boku", "z góry"];
-$("b-jedz").onclick = () => ustawJazde(wyb, 0);
+$("b-jedz").onclick = () => { const q = szk?.stan; q?.inna ? ustawJazde(0, 0, { O: q.O, nazwa: q.nazwa }) : ustawJazde(wyb, 0); };
 let przedJ = null;
 async function ustawJazde(i, od, wl = null) {
   przel = null; lotK = null; $("lad").hidden = false; $("lad").firstElementChild.textContent = "Stawiam las…"; if (tryb !== "jazda") { przedJ = Object.fromEntries(UBIOR.map(k => [k, W[k].cel])); for (const k of ["korony", "pnie", "krzaki"]) W[k].cel = 1; panelWarstw(); } tryb = "jazda"; dorzuc(0, 0, 0); document.body.classList.add("jedzie"); pin.visible = false;
@@ -521,13 +525,14 @@ async function start() {
   $("stow").textContent = STOWARZYSZENIE.nazwa; document.title = `Las 3D | ${STOWARZYSZENIE.nazwa}`; $("w-exo").textContent = "2,0×";
   [P, M] = await Promise.all([D.przeglad(), wczytajMiejsca()]); SE = P.E0 + P.bokX / 2; SN = P.N1 - P.bokZ / 2; teren.scale.y = ex; let k = 0;
   trasy = M.single.map(q => { const surowe = q.wsp.map(lok), O = gladka(surowe, q.sladem ? 1.2 : 3); return { nazwa: q.nazwa, m: q.m, lacz: q.rodzaj === "lacznik", kol: q.rodzaj === "lacznik" ? LACZ : /^Julietta, część [23]/.test(q.nazwa) ? KOLORY[(k - 1) % 6] : KOLORY[k++ % 6], O, dl: O.at(-1).s, surowe }; });
+ inne = (await D.json("inne-trasy.json").catch(() => [])).map(t => { const p = []; let a = 0, b = 0; for (let i = 0; i < t.l.length; i += 2) { a += t.l[i]; b += t.l[i + 1]; p.push([a / 10 - P.bokX / 2, b / 10 - P.bokZ / 2]); } const O = gladka(p, 1.2); return { nazwa: t.n, m: t.m, inna: 1, kol: INNE, O, dl: O.at(-1).s }; });
   przesieka(); szk = szkic({ cam, wys, wstega, przesieka, wObrysie, warstwa: k => W[k].cel, wybierz: i => wybierz(i), zaznL, pokazJazdy: (J, wlacz) => { narysujJazdy(J); if (wlacz) ustawWarstwy({ jazdy: true }); }, rog: () => [P.E0, P.N1], trafienie, lec: (x, z, od) => lec(x, z, od), kom, gladka, naO, profil, etykiety, SE: () => SE, SN: () => SN, ex: () => ex, szer: () => szerT, trasy: () => trasy, jedzie: () => tryb === "jazda", wolno: (x, z) => wObrysie(x, z) && !(DS && (v => v === 65535)(DS.R[Math.floor((SN - z - P.N1) / -DS.krok) * DS.nx + Math.floor((SE + x - P.E0) / DS.krok)])),
     h: (x, z) => { const v = D.wysokoscRzezby(SE + x, SN - z); return v === v ? v : P.h(SE + x, SN - z); }, prog: () => Math.max(2.5, cam.position.distanceTo(st.target) * 0.012), jedz: (O, nazwa) => ustawJazde(0, 0, { O, nazwa }), woda: async () => { const w = await D.woda(); return (x, z) => w.m2(SE + x, SN - z); },
     async wczytaj(p, zap = 40) { const K = new Set(); for (const q of p) for (const a of [-zap, 0, zap]) for (const b of [-zap, 0, zap]) K.add(`${Math.floor((SE + q.x + a) / 512)}_${Math.floor((SN - q.z + b) / 512)}`); await Promise.all([...K].map(k => D.wczytajRzezbe(k).catch(() => null))); },
     async drzewa(p, zap = 5) { POR ??= await D.drzewaCale(P); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); } const L = []; for (let i = Math.floor((SE + x0 - zap) / 64); i <= Math.floor((SE + x1 + zap) / 64); i++) for (let j = Math.floor((SN - z1 - zap) / 64); j <= Math.floor((SN - z0 + zap) / 64); j++) { const k = `${i}_${j}`, q = await D.wczytajKafel(k).catch(() => null); for (const d of q ? q.drz : drzewaZMapy(k)) L.push({ x: d.E - SE, z: SN - d.N, h: d.h }); } return L; },
     odcinek(a, b) { const n = najblizej(a.x, a.z), m = najblizej(b.x, b.z); if (n.d > 30 || m.d > 30 || n.i !== m.i || Math.abs(n.s - m.s) < 20) return null; const t = trasy[n.i], [s0, s1] = n.s < m.s ? [n.s, m.s] : [m.s, n.s], O = t.O.filter(q => q.s >= s0 && q.s <= s1).map(q => ({ ...q, s: q.s - s0 })); if (n.s > m.s) { const L = O.at(-1).s; O.reverse().forEach(q => { q.s = L - q.s; q.a += Math.PI; }); } return { nazwa: t.nazwa, O }; } }); teren.add(szk.gr); przesieka();
-  await budujMape(); poz = new Poziomice($("poziomice"), wys); panelWarstw(); lista(); rozmiar(); sciezki(); etykiety(); const I = await D.indeks(), ile = Object.keys(I.kafle).length;
-  $("zrod").textContent = `Wysokości, zdjęcie i laser: GUGiK, Geoportal. Budynki i woda: BDOT10k. Drzewostany: Bank Danych o Lasach. Ścieżki, ulice i nazwy: © autorzy OpenStreetMap. ${Math.round(P.drzew / 1000)} tys. drzew z modelu koron. Przy singlach teren co 25 cm (${ile} kafli, błąd względem punktów lasera ok. 2–3 cm), w reszcie co 1 m. Stan z marca 2022. Pień może stać 1–2 m obok. Single to ślad GPS, z błędem kilku metrów. Kumak powstał jesienią 2026, po skanie, więc rzeźba pokazuje tam teren sprzed budowy. Zdjęcia: własne z marca 2021 (północny zachód z marca 2020), pozostałe lata wczytuje Geoportal.${M.miejsca.bikepark ? ` Bike Park: ${M.miejsca.bikepark.uwaga}` : ""}`;
+  await budujMape(); poz = new Poziomice($("poziomice"), wys); panelWarstw(); listaInnych(); lista(); rozmiar(); sciezki(); etykiety(); const I = await D.indeks(), ile = Object.keys(I.kafle).length;
+  $("zrod").textContent = `Wysokości, zdjęcie i laser: GUGiK, Geoportal. Budynki i woda: BDOT10k. Drzewostany: Bank Danych o Lasach. Ścieżki, ulice i nazwy: © autorzy OpenStreetMap. ${Math.round(P.drzew / 1000)} tys. drzew z modelu koron. Przy singlach teren co 25 cm (${ile} kafli, błąd względem punktów lasera ok. 2–3 cm), w reszcie co 1 m. Stan z marca 2022. Pień może stać 1–2 m obok. Single i inne trasy leżą na dnie śladu tam, gdzie widać go na skanie, a poza tym mają błąd do kilku metrów. Inne trasy są nieoficjalne, stowarzyszenie się nimi nie opiekuje. Kumak powstał jesienią 2026, po skanie, więc rzeźba pokazuje tam teren sprzed budowy. Zdjęcia: własne z marca 2021 (północny zachód z marca 2020), pozostałe lata wczytuje Geoportal.${M.miejsca.bikepark ? ` Bike Park: ${M.miejsca.bikepark.uwaga}` : ""}`;
   cam.position.set(-5200, 9800, 15500); st.target.set(-300, 0, 600); st.update(); $("lad").hidden = true; klatka();
   const m = location.hash.match(/^#(jedz|tu)=(\d+)(?:,(\d+))?/), l = location.hash.match(/^#szkic=([\w-]+)$/); if (l) try { await szk.zLinku(l[1]); const o = szk.stan.O; lec((o[0].x + o.at(-1).x) / 2, (o[0].z + o.at(-1).z) / 2, Math.max(200, szk.stan.oc.dl * 1.1)); return; } catch (e) { console.error(e); kom("Ten link jest uszkodzony."); } if (m?.[1] === "jedz" && trasy[+m[2]]) ustawJazde(+m[2], +(m[3] ?? 0)); else if (m?.[1] === "tu") { lec(+m[2] - SE, SN - m[3], 260); karta(+m[2] - SE, SN - m[3]); } else { const c = naO(trasy[wyb].O, trasy[wyb].dl); lec(c.x * 0.4, c.z * 0.4, 7600, 2.0, 0.72, 3200); }
 }

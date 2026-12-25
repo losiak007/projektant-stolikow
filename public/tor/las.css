@@ -4,7 +4,7 @@ body.las{display:block;overflow:hidden;background:#c7d1d0}
 .las header{position:fixed;left:0;right:0;top:0;z-index:4;background:var(--pan);height:48px}.las header span{flex:1;color:var(--drugi)}.las header a{color:var(--swierk)}
 #lewy{position:fixed;left:12px;top:60px;width:292px;z-index:3;background:var(--pan);padding:12px 14px;max-height:calc(100% - 178px);scrollbar-width:thin;overflow:auto}
 #lewy h1{font-size:24px;line-height:1.1;margin:0 0 8px;font-weight:600}
-#lista button{display:grid;grid-template-columns:8px 1fr auto;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--lin);padding:2px 4px;min-height:26px;align-items:center}#lista button i{height:20px}#lista button small{color:var(--drugi);font-size:14px}#lista button[aria-pressed=true] small{color:#fff}
+.ltras button{display:grid;grid-template-columns:8px 1fr auto;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--lin);padding:2px 4px;min-height:26px;align-items:center}.ltras button i{height:20px}.ltras button small{color:var(--drugi);font-size:14px}.ltras button[aria-pressed=true] small{color:#fff}
 #lewy .rz{display:flex;gap:6px;margin:8px 0}#lewy .rz button{flex:1;padding:5px 6px}
 .war{border-top:1px solid var(--lin);padding-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:15px}.war>:first-child,.war>:last-child,#warstwy,.war .cale{grid-column:1/-1}.war select{width:100%}.war input[type=range]{width:100%;display:block}.war output{float:right;font-weight:600}
 #lewy .uwaga{font-size:13px;margin:8px 0 0;color:var(--drugi)}
@@ -38,3 +38,6 @@ body.las{display:block;overflow:hidden;background:#c7d1d0}
 #karta.szeroka{width:min(620px,calc(100vw - 410px))}#karta .por{font-size:15px}#karta .por td{font-weight:500;color:var(--tusz);white-space:nowrap}#karta .por td.zle{color:#ae1f2b;font-weight:600}#karta .por tr:first-child td{color:var(--drugi);white-space:normal}#karta .por button{border:0;background:none;padding:2px 0;min-height:28px;text-align:left;color:var(--tusz);font-weight:600}#karta .por button:hover{text-decoration:underline}#karta .por i{display:inline-block;width:9px;height:14px;margin-right:7px;vertical-align:-2px;box-shadow:inset 0 0 0 1px #14201d55}
 @media (min-width:761px){body:has(#karta:not([hidden])) #leg{right:370px}body:has(#karta.szeroka:not([hidden])) #leg{display:none}}#leg a{color:inherit}
 #warstwy label{display:grid;grid-template-columns:auto 1fr;gap:0 8px;align-items:start;line-height:1.25;padding:2px 0}#warstwy label input{margin:2px 0 0}
+
+#inne-l{max-height:210px;overflow:auto;scrollbar-width:thin;margin-top:4px}#inne-l button small{white-space:nowrap}
+.etykiety .inna{background:#2f5bd0;color:#fff;font-weight:500;font-size:13px}
