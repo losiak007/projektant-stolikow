@@ -33,7 +33,7 @@ Strona `public/tor/las.html` (kod: `mapa.js`, dostęp do danych: `las.js`). Obsz
 - Kolejność: `dane-stowarzyszenia.py`, `lidar.py`, `rzezba25.py`, `progi.py`, `slady.py wstaw`.
 
 ## Zdjęcia lotnicze
-- Własne: `tools/foto.py`, ortofotomapa GUGiK z 30 marca 2021 (piksel 5 cm, bez liści; północny zachód z marca 2020, 25 cm, kolory dopasowane). Kafle `f/` 12,5 cm, `fr/` 50 cm, cały obszar `mapa-wiosna.webp` 3 m.
+- Własne: `tools/foto.py`, ortofotomapa GUGiK z 30 marca 2021 (piksel 5 cm, bez liści; północny zachód z marca 2020, 25 cm, kolory dopasowane). Kafle `f/` 12,5 cm, `fr/` 50 cm, cały obszar `mapa-wiosna.webp` 3 m. Z bliska (kamera do 260 m, na telefonie do 200 m) strona dociąga to samo zdjęcie w pełnej ostrości 5 cm prosto z Geoportalu; gdy serwer nie odpowie, zostaje własne 12,5 cm.
 - Pozostałe lata wczytuje przeglądarka prosto z Geoportalu (usługa StandardResolutionTime). Rok w usłudze znaczy „stan na 1 stycznia”: TIME=2023 daje nalot z marca 2022, 2024 z maja 2023, 2026 z czerwca 2025. Brakujące arkusze usługa uzupełnia starszymi, stąd widoczne łaty.
 
 ## Jak rysujemy, żeby było widać formy
