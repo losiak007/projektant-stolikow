@@ -3,7 +3,7 @@
 // Obszar jest wycięty po obrysie z danych, jak makieta.
 import * as T from "./vendor/three.js";
 import * as D from "./las.js";
-import { STOWARZYSZENIE, wczytajMiejsca } from "./miejsca.js";
+import { STOWARZYSZENIE, przebieg, wczytajMiejsca, znakTrasy } from "./miejsca.js";
 import { doPuwg } from "./teren.js";
 import { niebo } from "./otoczenie.js";
 import { material } from "./scena.js";
@@ -330,7 +330,7 @@ function sciezki() {
     if (tryb === "jazda" && !t.wJezdzie) return; for (const q of t.O) { const z = zbl(q.x, q.z); if (z !== jak) { if (cz.length) cz.push(q); oddaj(); cz = []; jak = z; } cz.push(q); } oddaj();
   });
   szk?.rysuj();
-  if (tryb !== "jazda" && W.trasy.cel) for (const t of M.miejsca.bikepark?.trasy ?? []) { const mat = mTr.get(t.kolor) ?? mTr.set(t.kolor, new T.MeshBasicMaterial({ color: t.kolor, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })).get(t.kolor); for (const l of t.linie) { const O = l.map(lok).map((q, i, a) => { const b = a[Math.min(a.length - 1, i + 1)], c = a[Math.max(0, i - 1)]; return { x: q[0], z: q[1], a: Math.atan2(b[1] - c[1], b[0] - c[0]) }; }); if (O.length > 1) grT.add(wstega(O, 0.7, zbl(O[0].x, O[0].z) ? 0.25 : 1.2, wys, mat)); } }
+  if (tryb !== "jazda" && W.trasy.cel) for (const t of M.miejsca.bikepark?.trasy ?? []) { const mat = mTr.get(t.kolor) ?? mTr.set(t.kolor, new T.MeshBasicMaterial({ color: t.kolor, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })).get(t.kolor); for (const l of przebieg(t)) { const O = l.map(lok).map((q, i, a) => { const b = a[Math.min(a.length - 1, i + 1)], c = a[Math.max(0, i - 1)]; return { x: q[0], z: q[1], a: Math.atan2(b[1] - c[1], b[0] - c[0]) }; }); if (O.length > 1) grT.add(wstega(O, l === t.os ? 0.45 : 0.25, zbl(O[0].x, O[0].z) ? (l === t.os ? 0.12 : 0.2) : 1.2, wys, mat)); } }
 }
 
 /* ---------- runo: paprocie, trawa i borówki tylko w pobliżu kamery ---------- */
@@ -349,7 +349,7 @@ function posiejRuno(x, z, jest) {
 let et = [];
 function etykiety() {
   et = trasy.map(t => { const q = naO(t.O, t.dl / 2); return { x: q.x, z: q.z, t: t.nazwa, k: t.lacz ? "tr lacz" : "tr", p: t.lacz ? 2 : 0 }; });
-  const b = M.miejsca.bikepark; if (b) { et.push({ x: b.E0 - SE, z: SN - b.N0, t: b.nazwa, k: "zazn", p: -1 }); for (const t of b.trasy) { const q = lok(t.znak); et.push({ x: q[0], z: q[1], t: t.nazwa, k: "trasa", p: 5, bl: 700 }); } }
+  const b = M.miejsca.bikepark; if (b) { et.push({ x: b.E0 - SE, z: SN - b.N0, t: b.nazwa, k: "zazn", p: -1 }); for (const t of b.trasy) { const q = lok(znakTrasy(t)); et.push({ x: q[0], z: q[1], t: t.nazwa + (t.os ? "" : " (z tablicy)"), k: "trasa", p: 5, bl: 700 }); } }
   for (const [n, e, nn, r, lu] of P.nazwy) if (r !== "czescMiasta" || lu > 0 || /Skolwin|Stołczyn|Warszewo|Golęcino|Gocław|Bukowo|Żelechowa|Niebuszewo|Niemierzyn|Osów|Głębokie|Jasienica|Mścięcino|Krzekowo/.test(n)) et.push({ x: e - SE, z: SN - nn, t: n, k: r === "miasto" ? "miejsc duze" : "miejsc", p: r === "miasto" ? 0.5 : 1.5, m: 1 });
   et.push(...(szk?.etykiety() ?? []));
   et.sort((a, b2) => a.p - b2.p); $("etyk").innerHTML = et.map(e => `<span class="${e.k}"></span>`).join(""); [...$("etyk").children].forEach((d, i) => { d.textContent = et[i].t; et[i].d = d; et[i].w = d.offsetWidth; });
@@ -496,7 +496,7 @@ async function start() {
     async drzewa(p, zap = 5) { POR ??= await D.drzewaCale(P); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); } const L = []; for (let i = Math.floor((SE + x0 - zap) / 64); i <= Math.floor((SE + x1 + zap) / 64); i++) for (let j = Math.floor((SN - z1 - zap) / 64); j <= Math.floor((SN - z0 + zap) / 64); j++) { const k = `${i}_${j}`, q = await D.wczytajKafel(k).catch(() => null); for (const d of q ? q.drz : drzewaZMapy(k)) L.push({ x: d.E - SE, z: SN - d.N, h: d.h }); } return L; },
     odcinek(a, b) { const n = najblizej(a.x, a.z), m = najblizej(b.x, b.z); if (n.d > 30 || m.d > 30 || n.i !== m.i || Math.abs(n.s - m.s) < 20) return null; const t = trasy[n.i], [s0, s1] = n.s < m.s ? [n.s, m.s] : [m.s, n.s], O = t.O.filter(q => q.s >= s0 && q.s <= s1).map(q => ({ ...q, s: q.s - s0 })); if (n.s > m.s) { const L = O.at(-1).s; O.reverse().forEach(q => { q.s = L - q.s; q.a += Math.PI; }); } return { nazwa: t.nazwa, O }; } }); teren.add(szk.gr); przesieka();
   const potem = await budujMape(); panelWarstw(); lista(); rozmiar(); sciezki(); etykiety(); const I = await D.indeks(), ile = Object.keys(I.kafle).length;
-  $("zrod").textContent = `Wysokości, zdjęcie i laser: GUGiK, Geoportal. Budynki i woda: BDOT10k. Drzewostany: Bank Danych o Lasach. Ścieżki, ulice i nazwy: © autorzy OpenStreetMap. ${Math.round(P.drzew / 1000)} tys. drzew z modelu koron. Przy singlach teren co 25 cm (${ile} kafli, błąd względem punktów lasera ok. 2–3 cm), w reszcie co 1 m. Stan z marca 2022. Pień może stać 1–2 m obok. Single to ślad GPS, z błędem kilku metrów.`;
+  $("zrod").textContent = `Wysokości, zdjęcie i laser: GUGiK, Geoportal. Budynki i woda: BDOT10k. Drzewostany: Bank Danych o Lasach. Ścieżki, ulice i nazwy: © autorzy OpenStreetMap. ${Math.round(P.drzew / 1000)} tys. drzew z modelu koron. Przy singlach teren co 25 cm (${ile} kafli, błąd względem punktów lasera ok. 2–3 cm), w reszcie co 1 m. Stan z marca 2022. Pień może stać 1–2 m obok. Single to ślad GPS, z błędem kilku metrów.${M.miejsca.bikepark ? ` Bike Park: ${M.miejsca.bikepark.uwaga}` : ""}`;
   cam.position.set(-5200, 9800, 15500); st.target.set(-300, 0, 600); st.update(); $("lad").hidden = true; klatka();
   potem();
   const m = location.hash.match(/^#(jedz|tu)=(\d+)(?:,(\d+))?/), l = location.hash.match(/^#szkic=([\w-]+)$/); if (l) try { await szk.zLinku(l[1]); const o = szk.stan.O; lec((o[0].x + o.at(-1).x) / 2, (o[0].z + o.at(-1).z) / 2, Math.max(200, szk.stan.oc.dl * 1.1)); return; } catch (e) { console.error(e); kom("Ten link jest uszkodzony."); } if (m?.[1] === "jedz" && trasy[+m[2]]) ustawJazde(+m[2], +(m[3] ?? 0)); else if (m?.[1] === "tu") { lec(+m[2] - SE, SN - m[3], 260); karta(+m[2] - SE, SN - m[3]); } else { const c = naO(trasy[wyb].O, trasy[wyb].dl); lec(c.x * 0.4, c.z * 0.4, 7600, 2.0, 0.72, 3200); }

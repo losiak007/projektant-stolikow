@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Buduje public/tor/dane/ z repo stowarzyszenia (tylko czyta). Uruchom po zmianie tras:
    python3 tools/dane-stowarzyszenia.py ~/Projects/LesneSciezki
-Bierze wyłącznie to, na co pozwala dla-projektanta/PRZEWODNIK.md: teren GUGiK, dane.js (same przebiegi), bikepark.js."""
+Bierze wyłącznie to, na co pozwala dla-projektanta/PRZEWODNIK.md: teren GUGiK, dane.js (same przebiegi), bikepark.js.
+Potem tools/bikepark.py osie, bo ten skrypt kasuje osie tras Bike Parku."""
 import json, struct, sys, os
 R = os.path.expanduser(sys.argv[1] if len(sys.argv) > 1 else '~/Projects/LesneSciezki')
 C = os.path.join(os.path.dirname(__file__), '..', 'public', 'tor', 'dane')

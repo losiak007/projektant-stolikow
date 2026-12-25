@@ -5,19 +5,24 @@ Strona `public/tor/las.html` (kod: `mapa.js`, dostęp do danych: `las.js`). Obsz
 ## Trzy poziomy terenu
 | Poziom | Siatka | Skąd | Gdzie |
 |---|---|---|---|
-| dokładny | 0,25 m (siatka 0,5 m, cieniowanie 0,25 m) | chmura punktów LIDAR 2022 (GUGiK), `tools/lidar.py`, potem `tools/rzezba25.py` | pas przy singlach i Bike Park oraz przy innych ścieżkach rowerowych z OpenStreetMap, 1341 kafli po 64 m |
+| dokładny | 0,25 m (siatka 0,5 m, cieniowanie 0,25 m) | chmura punktów LIDAR 2022 (GUGiK), `tools/lidar.py`, potem `tools/rzezba25.py` | pas przy singlach i Bike Park oraz przy innych ścieżkach rowerowych z OpenStreetMap, a wokół Bike Parku cały kwadrat ok. 0,9 × 1 km, razem 1452 kafle po 64 m |
 | średni | 1 m (siatka 2 m, cieniowanie 1 m) | NMT 1 m z nalotu 2022, luki z 2019 | cały obszar, 481 kafli po 512 m |
 | ogólny | 10 m | jak wyżej | cały obszar, `przeglad.bin` |
 
 ## Zmierzona dokładność
-- Kafle 0,25 m, sprawdzian na co dziesiątym punkcie odłożonym przed liczeniem: błąd średniokwadratowy 2,5 cm, 95% punktów do 5,0 cm (1341 kafli, 1,18 mln punktów).
+- Kafle 0,25 m, sprawdzian na co dziesiątym punkcie odłożonym przed liczeniem: błąd średniokwadratowy 2,5 cm, 95% punktów do 5,0 cm (1452 kafle, 1,30 mln punktów).
 - Te same punkty, stara i nowa metoda (48 833 punkty z arkusza koło Garbatej i Celestynki): wszędzie 2,8 → 2,2 cm, na ostrych formach (10% najostrzejszych) 4,4 → 2,9 cm.
 - Sprawdzone i odrzucone: dołożenie nalotu 2019 do 2022 pogarsza wynik (2,1 → 2,7 cm), drugi przebieg z odrzucaniem punktów odstających nic nie zmienia, gęstsza siatka niż 0,25 m też nie.
 - NMT 1 m względem dawnych kafli 0,5 m: 2022 5,5 cm, 2019 6,4 cm.
 - To zgodność z samą chmurą punktów. Błąd całego nalotu względem terenu trzeba sprawdzić w lesie łatą.
 - Nalot z września 2024 ma liście i w Bike Parku tylko 2–3 punkty gruntu na m², dlatego grunt bierzemy z marca 2022. Co usypano później, tego nie widać.
 - Pień może stać 1–2 m od czubka korony. Na mapie drzewo wypadające na ścieżce jest odsunięte na jej skraj; projektant dostaje pozycje nieprzesunięte.
-- Single to ślady GPS (kilka metrów), trasy Bike Parku mogą być przesunięte o kilkanaście.
+- Single to ślady GPS (kilka metrów). Trasy Bike Parku: patrz niżej.
+
+## Bike Park Warszewo
+- `tools/bikepark.py osie`: tablica Bike Parku ma błąd do kilkunastu metrów, a rynienki tras widać na rzeźbie z lasera. Punkty pośrednie wskazano ręcznie, linię między nimi program prowadzi dnem rynienki. Tak ułożone są trasy 1, 3–6, 9–12, 14 i 15. Pozostałe (2, 7, 8, 13, 16–19 i druga odnoga 12) nie mają czytelnego śladu i zostają z tablicy, na mapie z dopiskiem „z tablicy”. Które ślady to które trasy, trzeba potwierdzić w terenie.
+- `tools/bikepark.py bandy`: filtr gruntu GUGiK wyciął czubki band i progi hopek, bo wyglądały jak przedmioty na ziemi. Wróciło 18 miejsc (486 punktów), 16–61 cm nad dziurawą powierzchnią. Laser nie odróżni ziemi od drewna, więc część może być drewniana. Jeden klocek obok trasy pominięty, bo nie wiadomo, co to.
+- Kolejność: `dane-stowarzyszenia.py`, `lidar.py`, `rzezba25.py`, na końcu `bikepark.py osie` i `bikepark.py bandy`.
 
 ## Jak rysujemy, żeby było widać formy
 - „Wyostrzenie form": otwartość dodatnia minus ujemna w 8 kierunkach, dwie skale (1–3 m i 5–12 m). Grzbiet jaśnieje, rynna ciemnieje niezależnie od strony światła. Liczone w tle (`robot.js`).

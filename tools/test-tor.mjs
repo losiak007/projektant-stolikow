@@ -2,6 +2,7 @@
 import { liczSkocznie, profilSkoczni, G } from "../public/tor/skocznia.js";
 import * as L from "../public/tor/linia.js";
 import { terenPlaski, terenZSiatki, uzupelnij, doPuwg } from "../public/tor/teren.js";
+import { przebieg } from "../public/tor/miejsca.js";
 import { arkusz, paliki, csvPalikow } from "../public/tor/rysunki.js";
 let zle = 0;
 const ok = (n, w, opis = "") => { console.log(`${w ? "OK " : "ZLE"} ${n} ${opis}`); if (!w) zle++; };
@@ -134,6 +135,8 @@ const pr = dl => ({ typ: "prosta", dl });
   ok("teren prostokątny", bl(t.h(0, 0), 1.5 + 5, 1e-4) && bl(t.h(-15, 5), 10, 1e-2) && t.bokX === 30 && t.bokZ === 10);
   const fs = await import("node:fs"), d = JSON.parse(fs.readFileSync(new URL("../public/tor/dane/miejsca.json", import.meta.url))), b = d.miejsca.bikepark, w = fs.readFileSync(new URL("../public/tor/dane/bikepark-wys.bin", import.meta.url));
   const p = doPuwg(...b.trasy[0].znak); ok("Bike Park: trasy leżą na terenie", w.length === b.nx * b.nz * 2 && b.trasy.length === 19 && Math.abs(p.E - b.E0) < 200 && Math.abs(p.N - b.N0) < 175);
+  const zO = b.trasy.filter(t => t.os), roz = t => { const q = t.os.map(z => doPuwg(...z)); return { q, max: Math.max(...q.slice(1).map((z, i) => Math.hypot(z.E - q[i].E, z.N - q[i].N))) }; };
+  ok("Bike Park: osie w śladach", zO.length === 11 && zO.every(t => { const { q, max } = roz(t), L = t.linie.flat().map(z => doPuwg(...z)); return max < 1.2 && q.every(z => L.some(y => Math.hypot(z.E - y.E, z.N - y.N) < 30)); }) && przebieg(zO.at(-1))[0] === zO.at(-1).os);
   ok("dane bez roboczych dopisków", !JSON.stringify(d).includes(" · "));
 }
 { // wycinek lasu dla projektanta: przy singlach i w głębi lasu, gdzie są tylko dane z mapy całości
