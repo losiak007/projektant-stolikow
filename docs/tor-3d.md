@@ -114,3 +114,10 @@ Mapa lasu z LIDAR-u i przejście do projektanta (`#tu=E,N`): [`lidar.md`](lidar.
 - Drzewa mają dwa poziomy szczegółów (`userData.lod`), a grunt 25 cm wokół roweru. Gdy klatka trwa dłużej niż ok. 36 ms, jazda sama obniża rozdzielczość.
 - Telefon dostaje na mapie te same kafle 25 cm i cieniowanie co komputer, tylko w mniejszym promieniu.
 - `Ludzik.poza(N, t, dod)`: trzeci argument (korba, pedałowanie, skręt) podaje tylko jazda. Projektant go nie używa, więc poza na stolikach się nie zmieniła.
+
+### Sterowanie widokiem i płynność (`dotyk.js`)
+- Panel z boku: północ, 2D/3D, suwak „Pochyl”, przybliżanie. Działa też na komputerze i z klawiatury.
+- Jeden palec i mysz obsługuje OrbitControls. Dwa palce liczy `dotyk.js`: oba w górę lub w dół to samo pochylenie, szczypanie to skala, obrót i przesuw wokół punktu między palcami. Tryb wybiera się po pierwszych kilku pikselach i nie zmienia do puszczenia palców.
+- Przed każdym gestem środek obrotu trafia na ziemię w środku ekranu (`kotwica`). Bez tego pochylanie uciekało, bo środek wisiał nad terenem albo pod nim.
+- Telefon i tablet: w ruchu niższa rozdzielczość dobierana do szybkości urządzenia, w spoczynku pełna i co czwarta klatka; kafle doczytują się po zatrzymaniu, a w długim ruchu co 0,9 s (`rysowac`, `klatka`).
+- Ulice i ścieżki bliżej niż 1100 m mają osobny ostry rysunek wokół środka widoku (`ostreLinie`), dalej zostaje jedna tekstura całego obszaru.

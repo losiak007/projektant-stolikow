@@ -10,6 +10,7 @@ import { niebo, tloLasu } from "./otoczenie.js";
 import { material } from "./scena.js";
 import { Ludzik } from "./rider.js";
 import { szkic } from "./szkic.js";
+import { sterowanie } from "./dotyk.js";
 import { Napisy } from "./napisy.js";
 import { Poziomice } from "./poziomice.js";
 import { zielen, lisciasty, zRysunkiem, lesnaZiemia, podKoronami, uPl, Pole } from "./liscie.js";
@@ -51,11 +52,29 @@ function zdejmowalny(m, w, jak, dal = false) {
 }
 function ustawWarstwy(o) {
   ostSr = null; for (const [k, v] of Object.entries(o)) if (W[k]) W[k].cel = v ? 1 : 0; panelWarstw(); dociagnij(); if (o.trasy != null || o.inne != null) { sciezki(); if (o.inne != null) przesieka(); } }
+// Z bliska ulice i ścieżki mają osobny, ostry rysunek: kwadrat wokół środka widoku, rysowany od nowa, gdy się od niego oddalisz.
+const LIN = [[], []], pusteL = () => { const t = new T.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; }, uBl = [{ value: pusteL() }, { value: pusteL() }], uBr = { value: new T.Vector4(0, 0, 0, 0) }; let ostrT = 0, ostrS = null;
+function linia(w, kl, L, i) { const p = new Float32Array(L.length - i), q = { kl, p, x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; let a = 0, b = 0; for (let j = 0; j < p.length; j += 2) { a += L[i + j]; b += L[i + j + 1]; const x = p[j] = a / 10, y = p[j + 1] = b / 10; q.x0 = Math.min(q.x0, x); q.x1 = Math.max(q.x1, x); q.y0 = Math.min(q.y0, y); q.y1 = Math.max(q.y1, y); } LIN[w].push(q); }
+// szerokość w metrach, kanał, czy z obwódką, czy przerywana
+const STYL = [[[8, 0, 1], [5.5, 1, 1], [3.2, 1, 1], [2.5, 2, 0, 1], [3.4, 1, 1]], [[2.6, 0, 0], [1.1, 1, 0], [1.6, 2, 1]]];
+function ostreLinie(t, od) {
+  const co = ["ulice", "osm"].map((k, w) => W[k].cel && LIN[w].length > 0), n = slaby ? 1024 : 2048; if (od > 1100 || !(co[0] || co[1])) { uBr.value.z = uBr.value.w = 0; ostrS = null; return; }
+  const b = Math.max(240, od * (slaby ? 1.9 : 2.4)), x = st.target.x + P.bokX / 2, y = st.target.z + P.bokZ / 2, o = ostrS; if (o && Math.hypot(o.x - x, o.y - y) < 0.2 * o.b && b < 1.3 * o.b && b > 0.55 * o.b && !co.some((q, w) => q && !o.co[w])) return;
+  if (o && t - ruchT < 200 && t - ostrT < 700) return; ostrT = t; ostrS = { x, y, b, co }; const px = b / n, X = x - b / 2, Y = y - b / 2;
+  co.forEach((jest, w) => {
+    if (!jest) return; let T0 = uBl[w].value; if (!T0.isCanvasTexture) { const c = document.createElement("canvas"); c.width = c.height = n; T0.dispose(); T0 = uBl[w].value = new T.CanvasTexture(c); T0.flipY = false; T0.anisotropy = 8; }
+    const c = T0.image.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.setLineDash([]); c.globalCompositeOperation = "source-over"; c.fillStyle = "#000"; c.fillRect(0, 0, n, n); c.setTransform(1 / px, 0, 0, 1 / px, -X / px, -Y / px); c.globalCompositeOperation = "lighten"; c.lineJoin = "round";
+    const G = STYL[w].map(() => new Path2D()); for (const q of LIN[w]) if (q.x1 > X - 9 && q.x0 < X + b + 9 && q.y1 > Y - 9 && q.y0 < Y + b + 9) for (let j = 0; j < q.p.length; j += 2) G[q.kl][j ? "lineTo" : "moveTo"](q.p[j], q.p[j + 1]);
+    STYL[w].forEach(([m, kan, obw, kre], i) => { const s = Math.max(m, 2.6 * px), kol = v => `rgb(${[0, 1, 2].map(k => k === kan ? v : 0)})`; c.lineCap = kre ? "butt" : "round"; c.setLineDash(kre ? [6, 3] : []); if (obw) { c.strokeStyle = kol(153); c.lineWidth = s + 2 * Math.max(0.8, 1.6 * px); c.stroke(G[i]); } c.strokeStyle = kol(255); c.lineWidth = s; c.stroke(G[i]); });
+    T0.needsUpdate = true;
+  });
+  uBr.value.set(X / P.bokX, Y / P.bokZ, P.bokX / b, P.bokZ / b);
+}
 let tokS = null; const uSc = { value: null };
 // ścieżki z OpenStreetMap jako pole odległości: R drogi leśne, G ścieżki, B szlaki i drogi rowerowe. Dzięki temu linia jest ostra z daleka i z bliska.
 const teksSciezek = () => tokS ??= D.json("sciezki.json").then(d => {
   const k = slaby ? 6 : 3, c = document.createElement("canvas"); c.width = Math.round(P.bokX / k); c.height = Math.round(P.bokZ / k); const x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height); x.lineCap = x.lineJoin = "round"; x.globalCompositeOperation = "lighten";
-  const G = [new Path2D(), new Path2D(), new Path2D()], dod = (g, L, i) => { let a = 0, b = 0; for (let j = i; j < L.length; j += 2) { a += L[j]; b += L[j + 1]; g[j === i ? "moveTo" : "lineTo"](a / 10 / k, b / 10 / k); } }; for (const L of d.l) dod(G[L[0]], L, 1); for (const z of d.z) for (const L of z.l) dod(G[2], L, 0);
+  const G = [new Path2D(), new Path2D(), new Path2D()], dod = (g, L, i) => { linia(1, G.indexOf(g), L, i); let a = 0, b = 0; for (let j = i; j < L.length; j += 2) { a += L[j]; b += L[j + 1]; g[j === i ? "moveTo" : "lineTo"](a / 10 / k, b / 10 / k); } }; for (const L of d.l) dod(G[L[0]], L, 1); for (const z of d.z) for (const L of z.l) dod(G[2], L, 0);
   for (const [m, v] of [[14, 64], [10.5, 128], [7, 192], [3.5, 255]]) G.forEach((g, i) => { x.strokeStyle = `rgb(${[0, 1, 2].map(q => q === i ? v : 0)})`; x.lineWidth = m / k; x.stroke(g); });
   const t = new T.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; t.onUpdate = () => { c.width = c.height = 1; t.onUpdate = null; }; uSc.value.dispose(); uSc.value = t;
 }).catch(e => { console.error(e); tokS = null; kom("Ścieżki się nie wczytały."); });
@@ -63,7 +82,7 @@ const teksSciezek = () => tokS ??= D.json("sciezki.json").then(d => {
 let tokU = null, nap = null, poz = null; const uUl = { value: new T.DataTexture(new Uint8Array(4), 1, 1) }; uUl.value.needsUpdate = true;
 const teksUlic = () => tokU ??= D.json("ulice.json").then(d => {
   const k = slaby ? 6 : 3, c = document.createElement("canvas"); c.width = Math.round(P.bokX / k); c.height = Math.round(P.bokZ / k); const x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height); x.lineCap = x.lineJoin = "round"; x.globalCompositeOperation = "lighten";
-  const G = [0, 1, 2, 3, 4].map(() => new Path2D()); for (const L of d.l) { let a = 0, b = 0; for (let j = 1; j < L.length; j += 2) { a += L[j]; b += L[j + 1]; G[L[0]][j === 1 ? "moveTo" : "lineTo"](a / 10 / k, b / 10 / k); } }
+  const G = [0, 1, 2, 3, 4].map(() => new Path2D()); for (const L of d.l) { linia(0, L[0], L, 1); let a = 0, b = 0; for (let j = 1; j < L.length; j += 2) { a += L[j]; b += L[j + 1]; G[L[0]][j === 1 ? "moveTo" : "lineTo"](a / 10 / k, b / 10 / k); } }
   for (const [i, kan, sz] of [[0, 0, [24, 18, 12.5, 7]], [1, 1, [16, 12, 8, 4]], [2, 1, [10, 7.5, 5, 2.5]], [4, 1, [14, 10.5, 7, 3.5]], [3, 2, [11, 8, 5, 2.5]]]) { if (i === 3) { x.lineCap = "butt"; x.setLineDash([16 / k, 9 / k]); } sz.forEach((m, q) => { x.strokeStyle = `rgb(${[0, 1, 2].map(j => j === kan ? [64, 128, 192, 255][q] : 0)})`; x.lineWidth = m / k; x.stroke(G[i]); }); }
   const t = new T.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; t.onUpdate = () => { c.width = c.height = 1; t.onUpdate = null; }; uUl.value.dispose(); uUl.value = t; nap = new Napisy($("napisy"), d, P.bokX, P.bokZ, (x, z) => P.h(SE + x, SN - z));
 }).catch(e => { console.error(e); tokU = null; kom("Ulice się nie wczytały."); });
@@ -125,11 +144,11 @@ async function budujMape() {
   // gatunki z BDL w kolorach; alfa 0,5 = las, 1 = woda
   DS = await D.drzewostany(); const kol = GRUPY.map(q => { const c = new T.Color(q[2]); return [c.r, c.g, c.b].map(v => Math.round(v * 255)); }), gl = DS.lista.map(q => q[1] ? grupa(q[1]) : -1), GT = new Uint8Array(DS.nx * DS.nz * 4); DS.R.forEach((v, i) => { if (v === 65535) GT[4 * i + 3] = 255; else if (v && gl[v - 1] >= 0) { GT.set(kol[gl[v - 1]], 4 * i); GT[4 * i + 3] = 128; } });
   uGa.value = new T.DataTexture(GT, DS.nx, DS.nz); uGa.value.needsUpdate = true; legGat = GRUPY.map(q => `<span><i style="background:${q[2]}"></i>${q[1]}</span>`).join("") + `<small>gatunek panujący, BDL ${DS.rok}</small>`;
-  const [tN, tZ] = await Promise.all([spadki(), teks("mapa-wiosna")]); uF.value = tZ; const u = { uM, uGa, uN: { value: tN }, uSl, uSd: { value: sdf }, uZd: W.zdjecie.v, uWa: W.warstwice.v, uGv: W.gatunki.v, uT: czas, uF, uKa, uKb, uKz, uRam, uWd, uWr, uSc, uSo: W.osm.v, uUl, uUo: W.ulice.v, uJa, uJo: W.jazdy.v, uSp: W.splyw.v, uSt: W.stoki.v, uOs };
+  const [tN, tZ] = await Promise.all([spadki(), teks("mapa-wiosna")]); uF.value = tZ; const u = { uM, uGa, uN: { value: tN }, uSl, uSd: { value: sdf }, uZd: W.zdjecie.v, uWa: W.warstwice.v, uGv: W.gatunki.v, uT: czas, uF, uKa, uKb, uKz, uRam, uWd, uWr, uSc, uSo: W.osm.v, uUl, uUo: W.ulice.v, uBu: uBl[0], uBs: uBl[1], uBr, uJa, uJo: W.jazdy.v, uSp: W.splyw.v, uSt: W.stoki.v, uOs };
   // dok: 0 mapa 10 m, 1 rzeźba 2 m, 2 kafel 0,5 m. Światło liczone z nachylenia, więc słońce można przesuwać.
   const mat = (dok, wl = null) => { const m = new T.MeshBasicMaterial(); m.wl = wl; m.onBeforeCompile = q => { Object.assign(q.uniforms, u, wl); q.vertexShader = q.vertexShader.replace("#include <common>", `#include <common>\nvarying vec2 vK,vS;varying float vH;varying vec3 vNn;uniform vec4 uRam;${dok === 1 ? "varying vec2 vT,vF;uniform vec3 uT0,uFq;" : dok ? "varying vec3 vO;attribute vec3 aO;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvK=vec2(position.x+${(SE - KI0 * 64).toFixed(2)},${(SN - KJ0 * 64).toFixed(2)}-position.z)/64.;vH=position.y;vS=(position.xz-uRam.xy)/uRam.zw;vNn=normal;${dok === 1 ? "vT=(position.xz-uT0.xy)*uT0.z;vF=(position.xz-uFq.xy)*uFq.z;" : dok ? "vO=aO;" : ""}`);
     q.fragmentShader = q.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec2 vK,vS;varying float vH;varying vec3 vNn;uniform sampler2D uM,uN,uF,uGa,uSd;uniform float uZd,uWa,uT,uGv;uniform vec4 uWr;uniform vec3 uSl,uKa,uKb;uniform float uKz;uniform sampler2D uWd;uniform sampler2D uSc,uJa,uUl;uniform float uSo,uJo,uUo,uSp,uOs,uSt;${dok === 1 ? "varying vec2 vT,vF;uniform sampler2D uTn,uFt;uniform float uGr,uFm;" : dok ? "varying vec3 vO;" : ""}
+      varying vec2 vK,vS;varying float vH;varying vec3 vNn;uniform sampler2D uM,uN,uF,uGa,uSd;uniform float uZd,uWa,uT,uGv;uniform vec4 uWr;uniform vec3 uSl,uKa,uKb;uniform float uKz;uniform sampler2D uWd;uniform sampler2D uSc,uJa,uUl,uBu,uBs;uniform vec4 uBr;uniform float uSo,uJo,uUo,uSp,uOs,uSt;${dok === 1 ? "varying vec2 vT,vF;uniform sampler2D uTn,uFt;uniform float uGr,uFm;" : dok ? "varying vec3 vO;" : ""}
       float hh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
       float ss(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
       vec3 barwa(float h){ vec3 a=vec3(.40,.52,.45),b=vec3(.56,.62,.45),c=vec3(.76,.71,.54),d=vec3(.90,.84,.71); float t=clamp(h/130.,0.,1.)*3.; return pow(t<1.?mix(a,b,t):t<2.?mix(b,c,t-1.):mix(c,d,t-2.),vec3(2.2)); }
@@ -141,8 +160,8 @@ async function budujMape() {
         vec3 F=texture2D(uF,vec2(st.x,1.-st.y)).rgb; ${dok === 1 ? "F=mix(F,texture2D(uFt,vec2(vF.x,1.-vF.y)).rgb,uFm);" : ""} if(uKb.r>0.)F=pow(clamp((pow(F,vec3(1./2.2))-uKa)*uKb,0.,1.),vec3(1.9)); F*=mix(1.,sw,.55);${dok ? "F*=1.+clamp(op.x*6.5+op.y*4.2,-1.,1.)*(1.-wo)*.55*uOs;" : ""} F=mix(F,F*.6+vec3(.03,.08,.1),wo);
         float w=smoothstep(0.,.06,uZd*1.12-.06-(st.x+.03*ss(vK*.6))); float kf=(uZd>=1.?1.:uZd<=0.?0.:w)*(1.-uGv)*uKz; vec3 K=mix(R,F,kf);
         if(wo>.5){ float f=ss(vK*5.+vec2(uT*.35,uT*.12))*ss(vK*9.-vec2(uT*.22,uT*.4)); K+=vec3(.3,.36,.4)*smoothstep(.42,.75,f)*.25*(1.-smoothstep(.02,.2,fwidth(vK.x))); }
-        K=mix(K,mix(vec3(.07,.1,.09),vec3(.93,.86,.62),smoothstep(.45,.75,kf)),uWa*max(.8*war(vH,25.,1.9),max(mix(.7,.52,kf)*war(vH,5.,1.4),mix(.36,.24,kf)*war(vH,1.,1.1)))*(1.-wo)); if(uSp>0.){ vec2 q=(st-uWr.xy)/uWr.zw; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){ float a=texture2D(uWd,q).r*5.667+.5, k=smoothstep(2.9,4.3,a); K=mix(K*mix(1.,.8,uSp),mix(vec3(.10,.42,.62),vec3(.01,.12,.42),smoothstep(3.6,5.2,a)),uSp*k*.92); } } if(uUo>0.){ vec3 l=texture2D(uUl,st).rgb, e=max(fwidth(l)*.8,vec3(.06)); float mp=fwidth(st.x)*${P.bokX.toFixed(1)}, pr=mix(.8,.45,smoothstep(.3,3.,mp)); vec3 a=smoothstep(pr-e,pr+e,l), o=smoothstep(pr-.32-e,pr-.32+e,l); float ma=1.-.4*smoothstep(6.,14.,mp); K=mix(K,vec3(.03,.06,.05),uUo*max(o.r*.8,o.g*.6*ma)); K=mix(K,vec3(.86,.87,.83),uUo*a.g*.9*ma); K=mix(K,vec3(.97,.96,.92),uUo*a.r); K=mix(K,vec3(.90,.90,.86),uUo*o.b*.6*(1.-a.r)); K=mix(K,vec3(.02,.04,.04),uUo*a.b); }
-        if(uSo>0.){ vec3 l=texture2D(uSc,st).rgb, e=max(fwidth(l)*.8,vec3(.06)), pr=vec3(mix(.88,.5,smoothstep(.15,2.5,fwidth(st.x)*${P.bokX.toFixed(1)}))), a=smoothstep(pr-e,pr+e,l)*uSo; K=mix(K,vec3(.98,.97,.92),.8*uSo*smoothstep(pr.b-.3-e.b,pr.b-.3+e.b,l.b)); K=mix(K,vec3(.36,.17,.06),a.r*.85); K=mix(K,vec3(.05,.09,.08),a.g*.75); K=mix(K,vec3(.03,.24,.62),a.b); } if(uJo>0.){ float a=texture2D(uJa,st).r*15.9, t=clamp(log2(max(a,1.))/3.6,0.,1.); K=mix(K,mix(vec3(.93,.42,.06),vec3(.36,.02,.05),t),uJo*smoothstep(.35,.9,a)*mix(.72,.95,t)); } diffuseColor.rgb=K; }`); }; m.customProgramCacheKey = () => `teren-${dok}`; return m; };
+        K=mix(K,mix(vec3(.07,.1,.09),vec3(.93,.86,.62),smoothstep(.45,.75,kf)),uWa*max(.8*war(vH,25.,1.9),max(mix(.7,.52,kf)*war(vH,5.,1.4),mix(.36,.24,kf)*war(vH,1.,1.1)))*(1.-wo)); if(uSp>0.){ vec2 q=(st-uWr.xy)/uWr.zw; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){ float a=texture2D(uWd,q).r*5.667+.5, k=smoothstep(2.9,4.3,a); K=mix(K*mix(1.,.8,uSp),mix(vec3(.10,.42,.62),vec3(.01,.12,.42),smoothstep(3.6,5.2,a)),uSp*k*.92); } } vec2 qb=(st-uBr.xy)*uBr.zw, qe=min(qb,1.-qb); float wb=uBr.z>0.?smoothstep(.0,.04,min(qe.x,qe.y)):0.; if(uUo>0.){ vec3 l=texture2D(uUl,st).rgb, lb=texture2D(uBu,qb).rgb, eb=max(fwidth(lb)*.8,vec3(.06)), e=max(fwidth(l)*.8,vec3(.06)); float mp=fwidth(st.x)*${P.bokX.toFixed(1)}, pr=mix(.8,.45,smoothstep(.3,3.,mp)); vec3 a=smoothstep(pr-e,pr+e,l), o=smoothstep(pr-.32-e,pr-.32+e,l); a=mix(a,smoothstep(.8-eb,.8+eb,lb),wb); o=mix(o,smoothstep(.3-eb,.3+eb,lb),wb); float ma=1.-.4*smoothstep(6.,14.,mp); K=mix(K,vec3(.03,.06,.05),uUo*max(o.r*.8,o.g*.6*ma)); K=mix(K,vec3(.86,.87,.83),uUo*a.g*.9*ma); K=mix(K,vec3(.97,.96,.92),uUo*a.r); K=mix(K,vec3(.90,.90,.86),uUo*o.b*.6*(1.-a.r)); K=mix(K,vec3(.02,.04,.04),uUo*a.b); }
+        if(uSo>0.){ vec3 lb=texture2D(uBs,qb).rgb, eb=max(fwidth(lb)*.8,vec3(.06)), l=texture2D(uSc,st).rgb, e=max(fwidth(l)*.8,vec3(.06)), pr=vec3(mix(.88,.5,smoothstep(.15,2.5,fwidth(st.x)*${P.bokX.toFixed(1)}))), a=mix(smoothstep(pr-e,pr+e,l),smoothstep(.8-eb,.8+eb,lb),wb)*uSo; K=mix(K,vec3(.98,.97,.92),.8*uSo*mix(smoothstep(pr.b-.3-e.b,pr.b-.3+e.b,l.b),smoothstep(.3-eb.b,.3+eb.b,lb.b),wb)); K=mix(K,vec3(.36,.17,.06),a.r*.85); K=mix(K,vec3(.05,.09,.08),a.g*.75); K=mix(K,vec3(.03,.24,.62),a.b); } if(uJo>0.){ float a=texture2D(uJa,st).r*15.9, t=clamp(log2(max(a,1.))/3.6,0.,1.); K=mix(K,mix(vec3(.93,.42,.06),vec3(.36,.02,.05),t),uJo*smoothstep(.35,.9,a)*mix(.72,.95,t)); } diffuseColor.rgb=K; }`); }; m.customProgramCacheKey = () => `teren-${dok}`; return m; };
   const m = mat(0); matR = mat; mRzB = mat(2);
   uWr.value.set((P.woda[0] - P.E0) / P.bokX, (P.N1 - P.woda[1]) / P.bokZ, P.woda[2] / P.bokX, P.woda[3] / P.bokZ); uWd.value = new T.DataTexture(new Uint8Array(4), 1, 1); uWd.value.needsUpdate = true; uSc.value = new T.DataTexture(new Uint8Array(4), 1, 1); uSc.value.needsUpdate = true;
   mapa = new T.Mesh(g, m); mapa.frustumCulled = false; teren.add(mapa); cokol();
@@ -195,7 +214,7 @@ function siatkaRzezby(k, H, obraz) {
   const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(V, 3)); g.setAttribute("normal", new T.BufferAttribute(N, 3)); g.setIndex(idxR[0]); g.boundingSphere = new T.Sphere(new T.Vector3(x0 + 256, (mn + mx) / 2, z0 + 256), Math.hypot(362, (mx - mn) / 2 + 4)); const m = new T.Mesh(g, matR(1, { uTn: { value: obraz }, uT0: { value: new T.Vector3(x0 - 0.5, z0 - 0.5, 1 / 513) }, uGr: { value: 0.75 }, ...bezFoty() })); m.userData.t = true; return m;
 }
 function lodRzezby() { const c = cam.position; for (const m of rzez.values()) { const b = m.geometry.boundingSphere.center, d = Math.hypot(Math.max(0, Math.hypot(c.x - b.x, c.z - b.z) - 300), c.y - b.y * ex), i = idxR[d < 450 ? 0 : d < 1300 ? 1 : 2]; if (m.geometry.index !== i) m.geometry.setIndex(i); }
-  for (const { m, mat } of blisko.values()) { const b = m.geometry.boundingSphere.center, d = Math.hypot(c.x - b.x, c.y - b.y * ex, c.z - b.z), i = indeksy(m.userData.W)[m.userData.W > 200 ? (d < 150 ? 0 : d < 450 ? 1 : 2) : !mat || d < 260 ? 0 : d < 700 ? 1 : 2]; if (m.geometry.index !== i) m.geometry.setIndex(i); } }
+  for (const { m, mat } of blisko.values()) { const b = m.geometry.boundingSphere.center, d = Math.hypot(c.x - b.x, c.y - b.y * ex, c.z - b.z), i = indeksy(m.userData.W)[m.userData.W > 200 ? (d < (slaby ? 100 : 150) ? 0 : d < (slaby ? 260 : 450) ? 1 : 2) : !mat || d < (slaby ? 140 : 260) ? 0 : d < (slaby ? 420 : 700) ? 1 : 2]; if (m.geometry.index !== i) m.geometry.setIndex(i); } }
 const sasiedzi = k => { const [i, j] = k.split("_").map(Number), L = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (a || b) L.push(`${i + a}_${j + b}`); return L; };
 /* ---------- zdjęcie lotnicze: własne kafle (marzec 2021) albo inny rocznik prosto z Geoportalu ---------- */
 // Rok w serwisie GUGiK znaczy "stan na 1 stycznia". a i b wyrównują kolory: (kolor - a) * b, policzone z całego obszaru.
@@ -217,13 +236,13 @@ async function ustawZdjecie(i) {
 }
 $("w-zdj").innerHTML = ZDJ.map((q, i) => `<option value="${i}">${q[0]}</option>`).join(""); $("w-zdj").onchange = ev => ustawZdjecie(+ev.target.value); $("w-kr").oninput = ev => { uKz.value = ev.target.value / 100; $("w-kro").textContent = `${ev.target.value}%`; if (!W.zdjecie.cel) ustawWarstwy({ zdjecie: true }); };
 function foty(t) {
-  if (slaby || t - fotoT < 200) return; fotoT = t; const uz = new Set(), jest = tryb !== "jazda" && W.zdjecie.v.value + W.zdjecie.cel > 0, rok = ZDJ[zdj][1], MB = rok ? 128 : 64, c = st.target;
+  if (t - fotoT < 200 || (slaby && t - ruchT < 200)) return; fotoT = t; const uz = new Set(), jest = tryb !== "jazda" && W.zdjecie.v.value + W.zdjecie.cel > 0, rok = ZDJ[zdj][1], MB = rok ? 128 : 64, c = st.target;
   const daj = (m, x, z, b) => {                                          // zdjęcie o boku b pod punktem (x, z), w metrach PUWG
     const i = Math.floor(x / b), j = Math.floor(z / b), n = `${b}|${i}|${j}`; uz.add(n); let q = foto.get(n);
-    if (!q) { if (fotoN >= (rok ? 4 : 6)) return false; q = { t: null }; foto.set(n, q); fotoN++; const w = q; (rok ? zGeoportalu(rok, i * b, j * b, b, b, 1024, 1024) : teks(`${b === 64 ? "f" : "fr"}/${i}_${j}`)).then(o => { if (foto.get(n) !== w) return o.dispose(); w.t = o; }, () => {}).finally(() => fotoN--); }
+    if (!q) { if (fotoN >= (slaby ? 3 : rok ? 4 : 6)) return false; q = { t: null }; foto.set(n, q); fotoN++; const w = q; (rok ? zGeoportalu(rok, i * b, j * b, b, b, 1024, 1024) : teks(`${b === 64 ? "f" : "fr"}/${i}_${j}`)).then(o => { if (foto.get(n) !== w) return o.dispose(); w.t = o; }, () => {}).finally(() => fotoN--); }
     if (!q.t) return false; const w = m.wl; w.uFt.value = q.t; w.uFq.value.set(i * b - SE, SN - (j + 1) * b, 1 / b); w.uFm.value = 1; return true; };
   const kol = (M, b, mat) => [...M].filter(q => mat(q[1])).map(([k, q]) => { const [i, j] = k.split("_").map(Number), x = (i + 0.5) * b, z = (j + 0.5) * b; return [Math.hypot(x - SE - c.x, SN - z - c.z), x, z, mat(q)]; }).sort((a, b2) => a[0] - b2[0]);
-  if (jest) { const B = kol(blisko, 64, q => q.mat); for (const [, x, z, m] of kol(rzez, 512, q => q.material)) daj(m, x, z, 512); for (const [d, x, z, m] of B) if ((d > 330 || !daj(m, x, z, MB)) && !daj(m, x, z, 512)) m.wl.uFm.value = 0; }
+  if (jest) { const B = kol(blisko, 64, q => q.mat); for (const [, x, z, m] of kol(rzez, 512, q => q.material)) daj(m, x, z, 512); for (const [d, x, z, m] of B) if ((d > (slaby ? 170 : 330) || !daj(m, x, z, MB)) && !daj(m, x, z, 512)) m.wl.uFm.value = 0; }
   for (const [n, q] of foto) if (!uz.has(n)) { foto.delete(n); if (q.t) { zdejmij(q.t); q.t.dispose(); } }
 }
 async function dorzuc(x, z, R) {
@@ -247,7 +266,7 @@ function indeksy(W) {
 uPl.t.value = ZIE.tPlamy;
 const gesto = () => tryb === "jazda" ? (slaby ? 14 : 40) : slaby ? 50 : 80;   // tyle metrów od środka widoku siatka ma pełne 25 cm
 async function siatkaKafla(k, zObrazem, gesto) {
-  const n = k.map ? 64 : gesto ? 256 : slaby && !zObrazem ? 64 : 128, dych = j => tryb === "jazda" && (j & 31) === 31 ? oddech() : null, kr = 64 / n, x0 = k.i * 64 - SE, z0 = SN - (k.j + 1) * 64, W = n + 1, og = i => n === 256 && i > 0 && i < n ? i * kr - 0.125 : i * kr /* gęsta siatka trafia prosto w pomiary, które leżą w środkach oczek */, V = new Float32Array(W * W * 3), N = new Float32Array(W * W * 3), C = new Float32Array(W * W * 3), pz = 2, W2 = W + 2 * pz, H = new Float32Array(W2 * W2);
+  const n = k.map ? 64 : gesto ? 256 : slaby && !zObrazem ? 64 : 128, dych = j => (tryb === "jazda" || slaby) && (j & 31) === 31 ? oddech() : null, kr = 64 / n, x0 = k.i * 64 - SE, z0 = SN - (k.j + 1) * 64, W = n + 1, og = i => n === 256 && i > 0 && i < n ? i * kr - 0.125 : i * kr /* gęsta siatka trafia prosto w pomiary, które leżą w środkach oczek */, V = new Float32Array(W * W * 3), N = new Float32Array(W * W * 3), C = new Float32Array(W * W * 3), pz = 2, W2 = W + 2 * pz, H = new Float32Array(W2 * W2);
   for (let j = 0; j < W2; j++) for (let i = 0; i < W2; i++) { const pr = i < pz - 1 || j < pz - 1 || i > W + pz || j > W + pz; H[j * W2 + i] = pr && ((i | j) & 1) ? NaN : wys(x0 + og(i - pz), z0 + og(j - pz)); if (i === W2 - 1 && dych(j)) await oddech(); }   // zapas co drugie oczko
   for (let j = 0; j < W2; j++) for (let i = 0; i < W2; i++) if (H[j * W2 + i] !== H[j * W2 + i]) H[j * W2 + i] = H[(j & ~1) * W2 + (i & ~1)];
   const lisc = [0x7a, 0x62, 0x45], mech = [0x6d, 0x77, 0x46], gleba = [0x5f, 0x49, 0x35], liC = q => q.map(v => (v / 255) ** 2.2), A = liC(lisc), B = liC(mech), Z = liC(gleba);
@@ -304,6 +323,7 @@ async function drzewaDaleko() {
   }
   ostSr = null;
 }
+let ruchT = 0, zyjeT = 0, dogT = 0, klN = 0, ostrosc = 0.75; const popP = new T.Vector3(), popQ = new T.Quaternion();
 let moc = 1, wolne = 0;                                          // na słabszym komputerze rysujemy mniej drzew, zanim zacznie się zacinać
 function dalekie(jw) { dalG.visible = !jw && W.korony.v.value > 0.004; if (!dalG.visible) return; const c = cam.position; for (const q of dalG.children) { const u = q.userData, d = Math.hypot(Math.max(0, Math.hypot(c.x - u.x, c.z - u.z) - 600), c.y); q.count = Math.ceil(u.n * ogr(3000 / Math.max(d, 1), 0.25, 1) * moc); q.geometry = d < 1300 && !slaby ? GEO.srednia : GEO.daleka; } }
 // drzewa jednego kafla 64 m z mapy całości: tam, gdzie nie ma chmury punktów
@@ -395,7 +415,7 @@ function etykiety() {
 const vv = new T.Vector3();
 function ulozEtykiety() {
   if (cam.near > 0) cam.updateMatrixWorld();
-  const zaj = tryb === "jazda" ? [] : ["lewy", "karta", "profil", "leg", "pasek"].map(i => $(i).getBoundingClientRect()).filter(b => b.width).map(b => [b.left, b.top, b.width, b.height]); zaj.push([0, 0, innerWidth, 48]);
+  const zaj = tryb === "jazda" ? [] : ["lewy", "karta", "profil", "leg", "pasek", "widok"].map(i => $(i).getBoundingClientRect()).filter(b => b.width).map(b => [b.left, b.top, b.width, b.height]); zaj.push([0, 0, innerWidth, 48]);
   for (const e of et) { vv.set(e.x, wys(e.x, e.z) * ex + 6, e.z); const od = vv.distanceTo(cam.position); vv.project(cam); const x = (vv.x + 1) / 2 * innerWidth - e.w / 2, y = (1 - vv.y) / 2 * innerHeight - 26 - (e.dy ?? 0), w = tryb !== "jazda" && W[e.w0 ?? (e.m ? "nazwy" : "trasy")].cel && vv.z < 1 && (!e.bl || od < e.bl) && x > 2 && y > 50 && x + e.w < innerWidth && !zaj.some(z => x < z[0] + z[2] + 4 && x + e.w + 4 > z[0] && y < z[1] + z[3] + 2 && y + 23 > z[1]); e.d.style.visibility = w ? "visible" : "hidden"; if (w) { zaj.push([x, y, e.w, 21]); e.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; } }
   poz?.rysuj(cam, st.target, ex, tryb === "jazda" || lotK ? 0 : W.warstwice.v.value, W.zdjecie.v.value * uKz.value > 0.55, zaj, blisko.size && ostSr ? ostSr[2] + blisko.size : 0);
   nap?.rysuj(cam, ex, tryb === "jazda" ? 0 : W.ulice.v.value, zaj);
@@ -436,11 +456,15 @@ function lec(x, z, od, kat = null, pion = 0.75, ms = 1100) {
 st.addEventListener("change", () => { if (obr && tryb === "mapa" && !wObrysie(st.target.x, st.target.z)) { const f = 0.985; const dx = st.target.x * (f - 1), dz = st.target.z * (f - 1); st.target.x += dx; st.target.z += dz; cam.position.x += dx; cam.position.z += dz; } });
 st.addEventListener("start", () => { lotK = null; if (przel) { przel = null; $("b-lec").textContent = "Przeleć"; znacznik(null); } });
 $("b-lec").onclick = () => { if (przel) { przel = null; $("b-lec").textContent = "Przeleć"; znacznik(null); return; } lotK = null; $("karta").hidden = true; przel = { i: wyb, s: 0, p: null }; $("b-lec").textContent = "Zatrzymaj lot"; if (MOB.matches) men.zamknij(); };
-function trafienie(ev) {                                           // marsz po promieniu: szybciej niż badanie miliona trójkątów
-  const b = r.domElement.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((ev.clientX - b.left) / b.width * 2 - 1, 1 - (ev.clientY - b.top) / b.height * 2), cam); const o = ray.ray.origin, d = ray.ray.direction; let a = 0;
+function trafienie(ev) {
+  const b = r.domElement.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((ev.clientX - b.left) / b.width * 2 - 1, 1 - (ev.clientY - b.top) / b.height * 2), cam); return promien(ray.ray.origin, ray.ray.direction);
+}
+function promien(o, d) {                                           // marsz po promieniu: szybciej niż badanie miliona trójkątów
+  let a = 0;
   for (let t = 0; t < 30000;) { const x = o.x + d.x * t, z = o.z + d.z * t, w = Math.abs(x) < P.bokX / 2 && Math.abs(z) < P.bokZ / 2 && wObrysie(x, z), h = o.y + d.y * t - (w ? wys(x, z) * ex : -1e3); if (w && h < 0) { let c = a, e = t; for (let k = 0; k < 24; k++) { const m = (c + e) / 2, mx = o.x + d.x * m, mz = o.z + d.z * m; if (o.y + d.y * m < wys(mx, mz) * ex) e = m; else c = m; } return { x: o.x + d.x * e, z: o.z + d.z * e }; } a = t; t += w ? Math.max(0.5, Math.min(40, h * 0.4)) : 30; } return null;
 }
-let dol = null; r.domElement.addEventListener("pointerdown", ev => dol = [ev.clientX, ev.clientY]); r.domElement.addEventListener("pointerup", ev => { if (!dol || Math.hypot(ev.clientX - dol[0], ev.clientY - dol[1]) > 5 || tryb !== "mapa") return; if (men.bylo && (men.bylo !== "karta" || (szk.stan && !szk.rysuje))) return; const q = trafienie(ev); if (!q) return; if (szk.rysuje) szk.dodaj(q.x, q.z); else { if (szk.stan) szk.zamknij(); karta(q.x, q.z); } });
+const widok = sterowanie({ st, cam, dom: r.domElement, start: () => st.dispatchEvent({ type: "start" }), teren: (o, d) => { const q = promien(o, d); return q && { x: q.x, y: wys(q.x, q.z) * ex, z: q.z }; } });
+let dol = null; r.domElement.addEventListener("pointerdown", ev => dol = [ev.clientX, ev.clientY]); r.domElement.addEventListener("pointerup", ev => { if (!dol || Math.hypot(ev.clientX - dol[0], ev.clientY - dol[1]) > 5 || tryb !== "mapa" || widok.wiele) return; if (men.bylo && (men.bylo !== "karta" || (szk.stan && !szk.rysuje))) return; const q = trafienie(ev); if (!q) return; if (szk.rysuje) szk.dodaj(q.x, q.z); else { if (szk.stan) szk.zamknij(); karta(q.x, q.z); } });
 const pin = new T.Group(); { const m = new T.MeshBasicMaterial({ color: 0xd6126b, depthTest: false }), a = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 1, 8).translate(0, 0.5, 0), m), b = new T.Mesh(new T.SphereGeometry(0.09, 16, 12).translate(0, 1, 0), m); a.renderOrder = b.renderOrder = 30; pin.add(a, b); pin.visible = false; s.add(pin); }
 const najblizej = (x, z) => { let n = { d: 1e9 }; trasy.forEach((t, i) => t.O.forEach(q => { const d = Math.hypot(q.x - x, q.z - z); if (d < n.d) n = { d, i, s: q.s }; })); return n; };
 async function karta(x, z) {
@@ -465,7 +489,7 @@ async function ustawJazde(i, od, wl = null) {
   const t = (J.T ?? trasy)[i], a = J.gr[i], b = J.gr[i + 1] ?? J.dl; Object.assign(J, { s: ogr(a + (b - a) * od / t.dl, 1, J.dl - 5), u: 0, v: 3, air: false, vy: 0, tAir: 0, t: 0, lean: 0, gw: 1, po: 0, ud: 0, top: 0, skok: 0, skoki: 0, szy: 0, ost: "", ostT: -9, droga: 0 });
   J.osie = [J.O, ...(J.wl ? trasy.map(t => t.O) : []), ...(W.inne.cel ? inne.filter(t => t.O !== J.O).map(t => t.O) : [])]; swiatloJazdy(true); for (const b of blisko.values()) b.m.material = mGrunt;
   exUstaw(1); const q = naO(J.O, J.s); pole.licz(q.x, q.z, J.osie); ostSr = null; await dograj(q.x, q.z); J.y = grunt(J.s, 0); if (!ludz) { ludz = new Ludzik(0xe0a100, 1); new Set(ludz.g.getObjectsByProperty("isMesh", true).map(m => m.material)).forEach(m => podKoronami(m, 0.8)); } s.add(ludz.g); szyszki(); sciezki(); profil();
-  kadr(); cam.near = 0.1; s.fog.near = slaby ? 45 : 60; s.fog.far = slaby ? 120 : 165; st.enabled = false; kg = null; ["hud2", "jazda", "ster"].forEach(k => $(k).hidden = false); $("lad").hidden = true; autoNap();
+  kadr(); cam.near = 0.1; s.fog.near = slaby ? 45 : 60; s.fog.far = slaby ? 120 : 165; st.enabled = false; kg = null; r.setPixelRatio(Math.min(devicePixelRatio, 2)); ["hud2", "jazda", "ster"].forEach(k => $(k).hidden = false); $("lad").hidden = true; autoNap();
   kom(slaby ? "Rower jedzie sam. Dotknij przycisku, a przejmiesz kierownicę." : "Rower jedzie sam. Strzałki: pedałuj, hamuj, skręcaj. Spacja: hop. C: kamera.", 8000);
 }
 const autoNap = () => $("j-auto").textContent = auto ? "Jedzie sam: tak" : "Jedzie sam: nie"; $("j-auto").onclick = () => { auto = !auto; autoNap(); };
@@ -523,13 +547,20 @@ function klatka() {
   else {
     if (lotK) { const k = lotK, f = Math.min(1, (t - k.t0) / k.ms), e = f < 0.5 ? 4 * f ** 3 : 1 - (2 - 2 * f) ** 3 / 2; cam.position.lerpVectors(k.p0, k.p1, e); st.target.lerpVectors(k.c0, k.c1, e); if (f >= 1) lotK = null; }
     if (przel) { przel.s += 42 * dt; let T0 = trasy[przel.i]; if (przel.s > T0.dl) { if (przel.i < trasy.length - 1) { przel.i++; przel.s = 0; T0 = trasy[przel.i]; } else { $("b-lec").click(); } } if (przel) { const c = naO(T0.O, przel.s + 60), a = naO(T0.O, przel.s), yc = wys(c.x, c.z) * ex, k = new T.Vector3(a.x - Math.cos(a.a) * 90, yc + 75, a.z - Math.sin(a.a) * 90), e = 1 - Math.exp(-dt / 1.1); cam.position.lerp(k, e); st.target.lerp(vv.set(c.x, yc, c.z), e); znacznik(odPocz(przel.i) + przel.s / T0.dl * P.profil[przel.i].dl); } }
-    st.update(); const m = wys(cam.position.x, cam.position.z) * ex + 2; if (cam.position.y < m) cam.position.y = m;
-    const od = cam.position.distanceTo(st.target), bl = ogr(Math.min(od, (cam.position.y - wys(cam.position.x, cam.position.z) * ex) * 1.5) * 0.02, 0.1, 40); if (Math.abs(bl - cam.near) > 0.2 * cam.near) { cam.near = bl; cam.updateProjectionMatrix(); } const cl = lotK?.c1 ?? st.target, oc = lotK ? lotK.p1.distanceTo(lotK.c1) : od; dograj(cl.x, cl.z, slaby ? (oc < 200 ? PROM : oc < 420 ? 200 : oc < 1000 ? 280 : 0) : oc < 200 ? PROM : oc < 420 ? 260 : oc < 1400 ? ogr(oc * 0.75, 260, 800) : 0); dorzuc(cl.x, cl.z, oc > (slaby ? 2600 : 5200) ? 0 : ogr(oc * 0.85, 500, slaby ? 900 : 1900)); lodRzezby(); foty(t); const sz = od > 5000 ? 13 : od > 2000 ? 7 : od > 1000 ? 4.2 : od > 450 ? 2.8 : 1.1; if (sz !== szerT) { szerT = sz; sciezki(); }
+    widok.klatka(dt); st.update(); const m = wys(cam.position.x, cam.position.z) * ex + 2; if (cam.position.y < m) cam.position.y = m;
+    const od = cam.position.distanceTo(st.target), bl = ogr(Math.min(od, (cam.position.y - wys(cam.position.x, cam.position.z) * ex) * 1.5) * 0.02, 0.1, 40); if (Math.abs(bl - cam.near) > 0.2 * cam.near) { cam.near = bl; cam.updateProjectionMatrix(); } const cl = lotK?.c1 ?? st.target, oc = lotK ? lotK.p1.distanceTo(lotK.c1) : od; if (!slaby || t - ruchT > 140 || t - dogT > 900) { dogT = t; dograj(cl.x, cl.z, slaby ? (oc < 200 ? PROM : oc < 420 ? 200 : oc < 1000 ? 280 : 0) : oc < 200 ? PROM : oc < 420 ? 260 : oc < 1400 ? ogr(oc * 0.75, 260, 800) : 0); dorzuc(cl.x, cl.z, oc > (slaby ? 2600 : 5200) ? 0 : ogr(oc * 0.85, 500, slaby ? 900 : 1900)); } lodRzezby(); foty(t); ostreLinie(t, od); const sz = od > 5000 ? 13 : od > 2000 ? 7 : od > 1000 ? 4.2 : od > 450 ? 2.8 : 1.1; if (sz !== szerT) { szerT = sz; sciezki(); }
     if (pin.visible) { const q = pin.userData; pin.position.set(q.x, wys(q.x, q.z) * ex, q.z); pin.scale.setScalar(cam.position.distanceTo(pin.position) * 0.05); }
     sl.target.position.copy(st.target); sl.position.copy(st.target).add(vv.copy(uSl.value).setY(Math.max(0.35, uSl.value.y)).multiplyScalar(110)); sl.target.updateMatrixWorld();
   }
   if (tryb === "jazda" && J?.O) { const q = punkt(J.s + RR * 0.5, 0); posiejRuno(q.x, q.z, W.krzaki.v.value > 0.5); } else posiejRuno(st.target.x, st.target.z, W.krzaki.v.value > 0.5 && ex === 1 && cam.position.distanceTo(st.target) < 90);
-  szk.klatka(); goniWarstwy(dt); kop.position.copy(cam.position); tlo.position.copy(cam.position); r.render(s, cam); ulozEtykiety();
+  szk.klatka(); goniWarstwy(dt); kop.position.copy(cam.position); tlo.position.copy(cam.position); if (!rysowac(t)) return; r.render(s, cam); ulozEtykiety(); if (tryb !== "jazda") widok.pokaz();
+}
+// telefon i tablet: w ruchu mapa ma niższą rozdzielczość, a gdy stoi, pełną i tylko kilkanaście klatek na sekundę
+function rysowac(t) {
+  if (cam.position.distanceTo(popP) > 1e-5 * cam.position.distanceTo(st.target) || 1 - Math.abs(cam.quaternion.dot(popQ)) > 1e-10) { ruchT = zyjeT = t; popP.copy(cam.position); popQ.copy(cam.quaternion); }
+  if (!slaby || tryb === "jazda") return true; for (const k in W) if (W[k].v.value !== W[k].cel) zyjeT = t;
+  const pelna = Math.min(devicePixelRatio, 2), rusza = t - ruchT < 180; if (rusza) { if (wolne > 0.026) ostrosc = Math.max(0.5, ostrosc - 0.01); else if (wolne < 0.018) ostrosc = Math.min(1, ostrosc + 0.004); }
+  const chce = rusza ? pelna * Math.round(ostrosc * 8) / 8 : pelna; if (Math.abs(r.getPixelRatio() - chce) > 0.01) { r.setPixelRatio(chce); return true; } return t - zyjeT < 1500 || ++klN % 4 === 0;
 }
 async function start() {
   $("stow").textContent = STOWARZYSZENIE.nazwa; document.title = `Las 3D | ${STOWARZYSZENIE.nazwa}`; $("w-exo").textContent = "2,0×";
@@ -546,5 +577,5 @@ async function start() {
   cam.position.set(-5200, 9800, 15500); st.target.set(-300, 0, 600); st.update(); $("lad").hidden = true; klatka();
   const m = location.hash.match(/^#(jedz|tu)=(\d+)(?:,(\d+))?/), l = location.hash.match(/^#szkic=([\w-]+)$/); if (l) try { await szk.zLinku(l[1]); const o = szk.stan.O; lec((o[0].x + o.at(-1).x) / 2, (o[0].z + o.at(-1).z) / 2, Math.max(200, szk.stan.oc.dl * 1.1)); return; } catch (e) { console.error(e); kom("Ten link jest uszkodzony."); } if (m?.[1] === "jedz" && trasy[+m[2]]) ustawJazde(+m[2], +(m[3] ?? 0)); else if (m?.[1] === "tu") { lec(+m[2] - SE, SN - m[3], 260); karta(+m[2] - SE, SN - m[3]); } else { const c = naO(trasy[wyb].O, trasy[wyb].dl); lec(c.x * 0.4, c.z * 0.4, 7600, 2.0, 0.72, 3200); }
 }
-window.__las = { r, s, cam, blisko, get szk() { return szk; }, get nap() { return nap; }, get stan() { return { P, trasy, J, blisko, cam, st, s, r, ex, tryb }; }, krokJazdy, jazda, klucze: kl2 };
+window.__las = { r, s, cam, blisko, widok, wolne: () => wolne, get szk() { return szk; }, get nap() { return nap; }, get stan() { return { P, trasy, J, blisko, cam, st, s, r, ex, tryb }; }, krokJazdy, jazda, klucze: kl2 };
 start().catch(e => { console.error(e); $("lad").hidden = false; $("lad").firstElementChild.textContent = `Las się nie wczytał. ${e.message}`; });
