@@ -72,3 +72,4 @@ dialog label{display:block;margin:10px 0}dialog input:not([type=checkbox]):not([
  #arkusz h1{font-size:22pt;margin:0}#arkusz h2{font-size:14pt;margin:14pt 0 4pt}#arkusz table{border-collapse:collapse;width:100%;font-size:10pt}#arkusz th,#arkusz td{border:.5pt solid #000;padding:2pt 5pt;text-align:left}#arkusz .pal{width:78%}#arkusz .lipa{font-weight:600}
  #arkusz section{break-before:page}#arkusz tr,#arkusz svg{break-inside:avoid}#arkusz .wazne ul{margin:3pt 0 0;padding-left:14pt;font-weight:400}#arkusz .wazne{border:1pt solid #000;padding:5pt 8pt;font-weight:600}#arkusz p{margin:5pt 0}svg.tech *{stroke-opacity:1}svg.tech .ziemia{fill:#ddd}svg.tech .ug{stroke:#000}svg.tech .ugt{fill:#000}
 }
+nav a.przy{display:inline-flex;align-items:center;border:1px solid var(--tusz);color:var(--tusz);text-decoration:none;padding:4px 11px}nav a.przy:hover{background:#dfe6e3}

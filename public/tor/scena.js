@@ -15,7 +15,7 @@ export function kolorPredkosci(v, c = new T.Color()) {          // 8 → 32 km/h
 }
 
 // faktura liczona z położenia w terenie: warstwice na trawie, drobne ziarno wszędzie
-function material(opcje, warstwice) {
+export function material(opcje, warstwice) {
   const m = new T.MeshLambertMaterial(opcje);
   m.userData.w = { value: warstwice ? 1 : 0 };
   m.onBeforeCompile = s => {

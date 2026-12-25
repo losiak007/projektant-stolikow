@@ -1,0 +1,27 @@
+/* Las 3D: scena na cały ekran, na niej wąskie panele w stylu projektanta */
+body.las{display:block;overflow:hidden;background:#c7d1d0}
+#sc,#sc canvas{position:fixed;inset:0;display:block;touch-action:none}#etyk{position:fixed;inset:0;z-index:1}
+.las header{position:fixed;left:0;right:0;top:0;z-index:4;background:var(--pan);height:48px}.las header span{flex:1;color:var(--drugi)}.las header a{color:var(--swierk)}
+#lewy{position:fixed;left:12px;top:60px;width:292px;z-index:3;background:var(--pan);padding:12px 14px;max-height:calc(100% - 178px);scrollbar-width:thin;overflow:auto}
+#lewy h1{font-size:24px;line-height:1.1;margin:0 0 8px;font-weight:600}
+#lista button{display:grid;grid-template-columns:8px 1fr auto;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--lin);padding:2px 4px;min-height:26px;align-items:center}#lista button i{height:20px}#lista button small{color:var(--drugi);font-size:14px}#lista button[aria-pressed=true] small{color:#fff}
+#lewy .rz{display:flex;gap:6px;margin:8px 0}#lewy .rz button{flex:1;padding:5px 6px}
+.war{border-top:1px solid var(--lin);padding-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:15px}.war>:first-child,.war>:last-child,#warstwy{grid-column:1/-1}.war select{width:100%}.war input[type=range]{width:100%;display:block}.war output{float:right;font-weight:600}
+#lewy .uwaga{font-size:13px;margin:8px 0 0;color:var(--drugi)}
+#karta{position:fixed;right:12px;top:60px;width:290px;z-index:3;background:var(--pan);padding:12px 14px}#karta h2{margin:0 0 4px;font-size:22px;line-height:1.15;font-weight:600}#karta p{margin:0 0 10px}#karta .rz{display:grid;gap:6px}#karta a.przy{display:block;text-align:center;text-decoration:none;border:1px solid var(--tusz);color:var(--tusz);padding:5px}#karta a.przy:hover{background:#dfe6e3}
+#profil{position:fixed;left:0;right:0;bottom:0;height:104px;z-index:2;background:var(--pan);border-top:1px solid var(--tusz)}#profil svg{display:block;width:100%;height:100%;cursor:pointer}#profil text{font:500 13px Barlow,Arial,sans-serif;fill:var(--tusz)}#profil .os{fill:var(--drugi)}
+#hud2{position:fixed;left:50%;transform:translateX(-50%);top:60px;z-index:3;background:rgba(20,32,29,.86);color:#fff;padding:8px 16px;text-align:center;pointer-events:none;min-width:270px}#hud2 b{font-size:40px;line-height:1;font-weight:600}#hud2 p{margin:2px 0 0;font-size:15px;min-height:1.4em}
+#jazda{position:fixed;right:12px;top:60px;z-index:3;display:grid;gap:6px}#jazda button{background:var(--pan)}#jazda button:hover{background:#dfe6e3}
+#ster{position:fixed;left:12px;right:12px;bottom:114px;z-index:3;display:none;gap:8px}#ster i{flex:1}#ster button{min-height:56px;min-width:56px;background:var(--pan);user-select:none;-webkit-user-select:none;touch-action:none}#ster button.gl{background:var(--swierk)}
+@media (pointer:coarse){#ster:not([hidden]){display:flex}}
+.las #kom{position:fixed;bottom:124px;z-index:5}
+#lad{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:var(--pan)}#lad p{font-size:24px;font-weight:600}
+.jedzie #lewy,.jedzie #karta{display:none}
+.etykiety .tr{font-weight:600}.etykiety .tr.lacz{font-weight:500;background:rgba(242,245,244,.8)}
+@media (max-width:760px){.las header span{display:none}.las header strong{flex:1}#lewy{right:12px;width:auto;top:56px;padding:8px 10px;max-height:46%}#lewy h1{display:none}#lista{display:flex;overflow-x:auto;gap:6px}#lista button{width:auto;flex:none;border:1px solid var(--lin);white-space:nowrap}#lista button small{display:none}#lista button{grid-template-columns:8px auto}#wiecej .war>label:last-child{display:none}#karta{top:auto;bottom:114px;left:12px;right:12px;width:auto}#jazda{top:auto;bottom:180px}#hud2{min-width:220px}#profil{height:88px}#karta .rz{grid-template-columns:1fr 1fr}}
+.las header strong{display:block}#lewy details{border-top:1px solid var(--lin);margin-top:8px;padding-top:6px;font-size:14px}#lewy summary{cursor:pointer}#warstwy{display:grid;grid-template-columns:1fr 1fr;gap:1px 6px}#warstwy label,#warstwy p{margin:0;font-size:15px}#warstwy input{margin:0 6px 0 0;vertical-align:-1px}#warstwy small{color:var(--drugi);font-size:13px}#warstwy p{grid-column:1/-1;color:var(--drugi)}.war label:first-child{font-weight:600}
+#leg{position:fixed;right:12px;bottom:116px;z-index:3;background:var(--pan);padding:8px 12px;display:grid;gap:2px;font-size:15px}#leg[hidden]{display:none}#leg i{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px}#leg small{color:var(--drugi);font-size:13px}
+.etykiety .miejsc{font-weight:500;color:#14201d;background:none;text-shadow:0 0 3px #f2f5f4,0 0 3px #f2f5f4,0 0 6px #f2f5f4}.etykiety .duze{font-size:20px;font-weight:600}
+@media (max-width:760px){#leg{bottom:96px;font-size:13px}}
+#lewy .ub{border-top:1px solid var(--lin)}#wiecej .war{border-top:0;padding-top:4px}.ub{grid-template-columns:1fr!important}
+@media (max-width:760px){#lista{scrollbar-width:none}#lewy{max-height:64%}#wiecej,#lewy details{margin-top:6px}}

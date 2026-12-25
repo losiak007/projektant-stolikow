@@ -87,3 +87,6 @@ nie wystarcza do tyczenia: palik 0 oraz początki i końce elementów trzeba zni
 12. Uszkodzony link nie daje pustej strony, jest eksport palików CSV, paliki stoją co najmniej 15 cm od siebie.
 
 Świadomie zostaje: pompowanie to szacunek i wpływa na prędkości, dlatego arkusz o nim uprzedza.
+
+## Las 3D
+Mapa lasu z LIDAR-u i przejście do projektanta (`#tu=E,N`): [`lidar.md`](lidar.md).

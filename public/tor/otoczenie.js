@@ -30,6 +30,9 @@ const GAT = () => [
   zlacz([[pien(0.15, 3.4), 0x6b5b49], [kula(1.5, 0, 4.6, 0), 0x5d7a3e], [kula(1.1, 0.95, 3.9, 0.3), 0x55723a], [kula(1.05, -0.8, 4.1, -0.5), 0x668446], [kula(0.95, 0.1, 5.7, 0.2), 0x6f8c4c]]),
 ];
 
+// prawdziwe drzewa z LIDAR-u: wysokie (7 m w skali 1) i krzak (1 m)
+const GATL = () => [zlacz([[pien(0.09, 4.4), 0x7a7264], [kula(1.45, 0, 5.1, 0), 0x5d7a3e], [kula(1.1, 0.8, 4.4, 0.3), 0x55723a], [kula(1.05, -0.7, 4.6, -0.5), 0x668446], [kula(0.9, 0.1, 6, 0.2), 0x6f8c4c]]), zlacz([[kula(0.55, 0, 0.45, 0), 0x74854a], [kula(0.4, 0.4, 0.35, 0.2), 0x6b7c44], [kula(0.4, -0.35, 0.4, -0.25), 0x7d8f52]])];
+
 export class Otoczenie {
   constructor(scena) { this.gr = new T.Group(); scena.add(this.gr); this.mat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }); this.gat = null; this.drz = []; }
   // st: stacje toru (p, pk) — nic nie rośnie na torze ani na skarpie
@@ -40,8 +43,9 @@ export class Otoczenie {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of rzad) { x0 = Math.min(x0, q.p.x); x1 = Math.max(x1, q.p.x); z0 = Math.min(z0, q.p.z); z1 = Math.max(z1, q.p.z); }
     const wTer = (x, z) => !t.bokX || (Math.abs(x) < t.bokX / 2 - 1 && Math.abs(z) < t.bokZ / 2 - 1), M = new T.Matrix4(), q = new T.Quaternion(), Y = new T.Vector3(0, 1, 0), c = new T.Color();
     if (las) {
-      this.gat ??= GAT(); const mie = [[], []];
-      for (let k = 0; k < 2600 && mie[0].length + mie[1].length < 300; k++) {
+      const praw = !!t.drzewa, mie = [[], []]; if (this.praw !== praw) { this.gat = praw ? GATL() : GAT(); this.praw = praw; }
+      if (praw) for (const d of t.drzewa) { if (!wTer(d.x, d.z)) continue; const m = d.h >= 10 ? 0 : 1; mie[m].push({ x: d.x, z: d.z, y: t.h(d.x, d.z) - 0.1, s: m ? Math.max(d.r, d.h * 0.36) : d.r / 1.7, sy: m ? d.h : d.h / 7, o: r() * 6.3 }); }
+      else for (let k = 0; k < 2600 && mie[0].length + mie[1].length < 300; k++) {
         const x = x0 - 45 + r() * (x1 - x0 + 90), z = z0 - 45 + r() * (z1 - z0 + 90), d = odl(x, z); if (d < 7 || !wTer(x, z) || r() > 0.25 + d / 40) continue;
         mie[r() < 0.6 ? 0 : 1].push({ x, z, y: t.h(x, z) - 0.1, s: 0.75 + r() * 0.85, o: r() * 6.3 });
       }
@@ -58,7 +62,7 @@ export class Otoczenie {
       im.count = n; im.receiveShadow = true; im.frustumCulled = false; this.gr.add(im);
     }
   }
-  macierz(d, w) { return new T.Matrix4().compose(new T.Vector3(d.x, d.y, d.z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), d.o), new T.Vector3().setScalar(d.s * Math.max(w, 0.0001))); }
+  macierz(d, w) { if (d.sy) return new T.Matrix4().compose(new T.Vector3(d.x, d.y, d.z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), d.o), new T.Vector3(d.s, d.sy, d.s).multiplyScalar(Math.max(w, 0.0001))); return new T.Matrix4().compose(new T.Vector3(d.x, d.y, d.z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), d.o), new T.Vector3().setScalar(d.s * Math.max(w, 0.0001))); }
   // drzewo między kamerą a tym, na co patrzymy, znika
   odslon(k, c) {
     const dx = c.x - k.x, dz = c.z - k.z, L2 = dx * dx + dz * dz || 1; let zm = false;

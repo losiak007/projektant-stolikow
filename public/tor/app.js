@@ -43,7 +43,7 @@ const odkoduj = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.
 function oczysc(o) {
   if (!Array.isArray(o?.elementy)) throw new Error("brak elementów");
   const l = (v, a, b, d) => Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d, p = { v: 1, nazwa: String(o.nazwa ?? "").slice(0, 60), v0: l(o.v0, 3, 45, 12), szer: l(o.szer, 0.8, 4, 1.5), pompuje: !!o.pompuje, rowno: !!o.rowno, start: { x: l(o.start?.x, -500, 500, 0), z: l(o.start?.z, -500, 500, 0), kat: l(o.start?.kat, -720, 720, 0) } };
-  p.teren = o.teren?.typ === "miejsce" ? { typ: "miejsce", id: String(o.teren.id).slice(0, 40), orto: !!o.teren.orto } : o.teren?.typ === "lidar" ? { typ: "lidar", lat: l(o.teren.lat, 48, 55, 53.4), lon: l(o.teren.lon, 14, 25, 14.5), orto: !!o.teren.orto } : { typ: "plaski", spadek: l(o.teren?.spadek, -15, 15, 0), kier: l(o.teren?.kier, -360, 360, 0) };
+  p.teren = o.teren?.typ === "las" ? { typ: "las", E: Math.round(l(o.teren.E, 1e5, 9e5, 204041)), N: Math.round(l(o.teren.N, 1e5, 9e5, 634829)), orto: !!o.teren.orto } : o.teren?.typ === "miejsce" ? { typ: "miejsce", id: String(o.teren.id).slice(0, 40), orto: !!o.teren.orto } : o.teren?.typ === "lidar" ? { typ: "lidar", lat: l(o.teren.lat, 48, 55, 53.4), lon: l(o.teren.lon, 14, 25, 14.5), orto: !!o.teren.orto } : { typ: "plaski", spadek: l(o.teren?.spadek, -15, 15, 0), kier: l(o.teren?.kier, -360, 360, 0) };
   p.elementy = o.elementy.filter(e => e && typeof e === "object").slice(0, 60).map(L.przytnij);
   return p;
 }
@@ -64,7 +64,7 @@ function zapisz() {
   } catch { /* prywatne okno albo pełna pamięć */ }
 }
 addEventListener("pagehide", () => zapis && zapisz());
-addEventListener("hashchange", () => /^#p=/.test(location.hash) && location.reload());
+addEventListener("hashchange", () => /^#(p|tu)=/.test(location.hash) && location.reload());
 function przelicz({ historia = true, adres = true } = {}) {
   linia = L.zbuduj(proj, teren); prz = L.przejazdy(linia, proj); wer = linia.els.map((_, i) => L.werdykt(linia, prz, i));
   if (zazn != null && zazn >= proj.elementy.length) zazn = proj.elementy.length ? proj.elementy.length - 1 : null;
@@ -106,7 +106,7 @@ function panelLinii() {
     + `<p><label><input type="checkbox" id="g-pompa" ${proj.pompuje ? "checked" : ""}> Riderzy pompują na garbach <span class="hint">(szacunek)</span></label></p>`
     + `<p><label><input type="checkbox" id="g-rowno" ${proj.rowno ? "checked" : ""}> Wyrównaj teren pod całą linią <span class="hint">(płyta pod pump track)</span></label></p>`
     + fakty([["Długość", `${n1(linia.dlug, 0)} m`], [sp >= 0 ? "Spadek od startu do mety" : "Podjazd od startu do mety", `${n1(Math.abs(sp), 1)} m`], ["Ubita ziemia w nasypach", `${Math.round(na * 0.75)}–${Math.ceil(na * 1.25)} m³`], ["Wykop", `ok. ${n1(wy, 0)} m³`], ...(petla ? [["Do domknięcia pętli brakuje", dk < 0.1 ? "nic, domknięta" : `${n1(dk, 1)} m`]] : [])])
-    + (teren.typ === "lidar" ? `<div class="rz"><button data-a="miejsce">Znajdź miejsce na tym terenie</button></div>` : "")
+    + (teren.typ === "lidar" ? `<div class="rz"><button data-a="miejsce">Znajdź miejsce na tym terenie</button></div>` : "") + przyDrzewach()
     + (linia.els.length ? `<div class="rz"><button data-a="csv">Pobierz paliki (CSV)</button></div>` : "")
     + `<p class="uwaga">Prędkości to szacunek: toczenia opon po ziemi nikt porządnie nie zmierzył. Zmierz przejazd licznikiem i wpisz go w elemencie, zanim zamówisz koparkę.</p><p class="uwaga"><a href="../">Stary projektant jednej hopki</a></p>`;
 }
@@ -227,9 +227,15 @@ $("r-v").oninput = $("r-m").oninput = () => jazda();
 addEventListener("keydown", ev => { if (ev.key === " " && !/INPUT|BUTTON|SELECT|A/.test(ev.target.tagName) && !ev.target.closest?.(".seg,dialog")) { ev.preventDefault(); graj(); } });
 
 /* ---------- teren ---------- */
+// pnie z LIDAR-u bliżej niż metr od krawędzi toru
+function przyDrzewach() {
+  if (!teren.drzewa) return ""; const w = proj.szer / 2 + 1, n = teren.drzewa.filter(d => d.h > 5 && linia.S.some((q, i) => i % 4 === 0 && Math.hypot(q.x - d.x, q.z - d.z) < w)).length;
+  return `<p>${n ? `<b>Drzewa na linii albo tuż przy niej: ${n}.</b> Przesuń linię. ` : "Na linii nie widzę drzew. "}Pień może stać 1–2 m obok, sprawdź na miejscu.${teren.dokladny ? "" : " Teren jest tu miejscami tylko co 2 m."}</p>`;
+}
 const klucz = t => `tor-teren-${(+t.lat).toFixed(5)}-${(+t.lon).toFixed(5)}`;
 async function dajTeren(o, postep) {
   if (o.typ === "miejsce") return terenMiejsca(o.id);
+  if (o.typ === "las") { const { wycinek } = await import("./las.js"); return terenZSiatki({ ...await wycinek(o.E, o.N), nazwa: "Las" }); }
   if (o.typ !== "lidar") return terenPlaski(o.spadek, o.kier || 0);
   try { const z = localStorage.getItem(klucz(o)); if (z) return terenZSiatki(JSON.parse(z)); } catch { /* brak pamięci */ }
   const t = await pobierzTeren(o.lat, o.lon, 120, 2, postep), { n, krok, lat, lon, N0, E0, npm, H } = t;
@@ -237,7 +243,7 @@ async function dajTeren(o, postep) {
   return t;
 }
 const orto = () => {
-  if (!scena) return; const lid = teren.typ === "lidar"; scena.las = !lid; $("w-las").checked = !lid; $("w-las").parentElement.title = lid ? "Drzewa są zmyślone: nie wiemy, gdzie naprawdę rosną" : "";
+  if (!scena) return; const lid = teren.typ === "lidar"; const praw = !!teren.drzewa; scena.las = !lid || praw; $("w-las").checked = scena.las; $("w-las").parentElement.title = praw ? "Drzewa z LIDAR-u; pień może stać 1–2 m obok" : lid ? "Drzewa są zmyślone: nie wiemy, gdzie naprawdę rosną" : "";
   const tr = trasyNaTerenie(teren); $("zrodlo").hidden = !lid; $("zrodlo").textContent = `Wysokości: GUGiK, Geoportal.${tr.length ? ` ${teren.uwaga || "Przebieg singli z GPS, z błędem kilku metrów."}` : ""}`;
   scena.ustawTrasy(tr); scena.pokaz(linia, prz, wer, zazn); scena.ustawOrto(lid && proj.teren.orto ? adresOrto(teren) : null);
 };
@@ -309,7 +315,7 @@ $("b-druk").onclick = () => { przygotujArkusz(); print(); }; addEventListener("b
 let raf = 0;
 async function start() {
   await nasze().catch(() => {});
-  let o = null; const m = location.hash.match(/^#p=(.+)$/);
+  let o = null; const m = location.hash.match(/^#p=(.+)$/), tu = location.hash.match(/^#tu=([\d.]+),([\d.]+)$/);
   try { if (m) { cudzy = true; o = oczysc(odkoduj(m[1])); } } catch { kom("Ten link jest uszkodzony. Otwieram twój projekt albo przykład.", 6000); }
   if (!o) try { o = oczysc(czytaj("tor-projekt", null)); } catch { /* pierwszy raz albo zepsuty zapis */ }
   if (o) {
@@ -317,6 +323,10 @@ async function start() {
     try { if (proj.teren.typ === "lidar") kom("Pobieram teren…", 0); teren = await dajTeren(proj.teren); if (proj.teren.typ === "lidar") kom("", 0); }
     catch (e) { cudzy = true; kom(`${e.message} Pokazuję na równym. Twój zapis z terenem zostaje.`, 9000); proj.teren = { typ: "plaski", spadek: 0 }; teren = terenPlaski(0); }
   } else { [proj, teren] = zWzoru("rodzinna"); zazn = 1; }
+  if (tu) try {                                                      // miejsce wskazane na mapie lasu: linia środkiem przez punkt, w dół stoku
+    const t = { typ: "las", E: Math.round(tu[1]), N: Math.round(tu[2]), orto: false }, z = await dajTeren(t), g = [z.h(12, 0) - z.h(-12, 0), z.h(0, 12) - z.h(0, -12)]; cudzy = true; teren = z; proj = { ...proj, teren: t, start: { x: 0, z: 0, kat: 0 } }; proj.start = naSinglu(z, Math.atan2(-g[1], -g[0]) * 180 / Math.PI);
+    kom("Położyłem linię w dół stoku przez wskazane miejsce. Różowy krążek przesuwa, czarny obraca. Drzewa są z LIDAR-u.", 9000);
+  } catch (e) { kom(e.message, 9000); }
   $("nazwa").value = proj.nazwa;
   try {
     const { Scena } = await import("./scena.js");

@@ -136,4 +136,13 @@ const pr = dl => ({ typ: "prosta", dl });
   const p = doPuwg(...b.trasy[0].znak); ok("Bike Park: trasy leżą na terenie", w.length === b.nx * b.nz * 2 && b.trasy.length === 19 && Math.abs(p.E - b.E0) < 200 && Math.abs(p.N - b.N0) < 175);
   ok("dane bez roboczych dopisków", !JSON.stringify(d).includes(" · "));
 }
+{ // wycinek lasu dla projektanta: przy singlach i w głębi lasu, gdzie są tylko dane z mapy całości
+  const fs = await import("node:fs"), stary = globalThis.fetch; globalThis.fetch = async u => fs.existsSync(new URL(u)) ? new Response(fs.readFileSync(new URL(u))) : new Response(null, { status: 404 });
+  const { wycinek } = await import("../public/tor/las.js"), bez = t => t.H.every(Number.isFinite) && Math.abs(t.h?.(0, 0) ?? 0) < .01;
+  const a = await wycinek(204041, 634829), b = await wycinek(202500, 637500); let skok = 0; for (const t of [a, b]) for (let i = 1; i < t.H.length; i++) if (i % t.nx) skok = Math.max(skok, Math.abs(t.H[i] - t.H[i - 1]));
+  ok("wycinek lasu: Bike Park", bez(a) && a.drzewa.length > 50, `${a.drzewa.length} drzew, ${a.npm.toFixed(1)} m n.p.m.`);
+  ok("wycinek lasu: bez kafli 0,5 m też są drzewa", bez(b) && !b.dokladny && b.drzewa.length > 100, `${b.drzewa.length} drzew, ${b.npm.toFixed(1)} m n.p.m.`);
+  ok("wycinek lasu: bez uskoków na stykach", skok < 1.5, `najw. ${skok.toFixed(2)} m na 0,5 m`);
+  let poza = false; try { await wycinek(190000, 634829); } catch { poza = true; } ok("wycinek poza mapą odmawia", poza); globalThis.fetch = stary;
+}
 console.log(zle ? `\n${zle} BŁĘDÓW` : "\nWszystko przechodzi"); process.exit(zle ? 1 : 0);

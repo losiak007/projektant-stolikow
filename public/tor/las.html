@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Las 3D | Leśne Ścieżki</title>
+<meta name="description" content="Las między Szczecinem a Policami w 3D: rzeźba terenu z LIDAR-u, drzewa i nasze single, po których można pojechać.">
+<link rel="stylesheet" href="styl.css">
+<link rel="stylesheet" href="las.css">
+</head>
+<body class="las">
+<div id="sc"></div>
+<div id="etyk" class="etykiety"></div>
+<header><strong id="stow"></strong><span>Las 3D</span><a href="./">Projektant linii</a></header>
+<section id="lewy" aria-label="Trasy">
+  <h1>Gdzie jedziemy?</h1>
+  <div id="lista"></div>
+  <div class="rz"><button id="b-jedz" class="gl">Jedź rowerem</button><button id="b-lec">Przeleć</button></div>
+  <div class="war ub">
+    <label>Ubierz teren <output id="w-rozo"></output><input type="range" id="w-roz" min="0" max="5" step="1" value="0"></label>
+  </div>
+  <details id="wiecej" open><summary>Warstwy i słońce</summary><div class="war">
+    <div id="warstwy"></div>
+    <label>Słońce <output id="w-azo"></output><input type="range" id="w-az" min="0" max="360" step="5" value="315"></label>
+    <label>Wysokość <output id="w-wyo"></output><input type="range" id="w-wy" min="8" max="70" step="1" value="38"></label>
+    <label>Przewyższenie <output id="w-exo"></output><input type="range" id="w-ex" min="1" max="4" step="0.5" value="2"></label>
+  </div></details>
+  <details><summary>Skąd dane i jak dokładne</summary><p class="uwaga" id="zrod"></p></details>
+</section>
+<section id="karta" hidden aria-live="polite"></section>
+<div id="leg" hidden></div>
+<div id="hud2" hidden></div>
+<div id="ster" hidden>
+  <button data-k="ArrowLeft" aria-label="W lewo">←</button><button data-k="ArrowRight" aria-label="W prawo">→</button><i></i>
+  <button data-k="ArrowDown">Hamuj</button><button data-k=" ">Hop</button><button data-k="ArrowUp" class="gl">Pedałuj</button>
+</div>
+<div id="jazda" hidden><button id="j-kam">Kamera: zza pleców</button><button id="j-auto"></button><button id="j-drz"></button><button id="j-kon">Wróć na mapę</button></div>
+<div id="profil"></div>
+<p id="kom" role="status" hidden></p>
+<div id="lad"><p>Wczytuję las…</p></div>
+<script type="module" src="mapa.js"></script>
+</body>
+</html>
