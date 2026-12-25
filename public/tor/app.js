@@ -296,6 +296,7 @@ $("wczesniejsze").onclick = async ev => {
   try { const o = oczysc(q.p), t = await dajTeren(o.teren); cudzy = true; proj = o; teren = t; zazn = null; $("nazwa").value = proj.nazwa; przelicz(); orto(); ustawWidok("skos"); $("d-wzory").close(); } catch (e) { $("d-wzory").close(); kom(`Nie otworzę tego projektu. ${e.message}`, 6000); }
 };
 $("wzory").onclick = ev => { const k = ev.target.closest("button")?.dataset.wz; if (!k) return; [proj, teren] = zWzoru(k); zazn = null; $("nazwa").value = proj.nazwa; przelicz(); orto(); ustawWidok("skos"); $("d-wzory").close(); };
+{ const m = $("b-menu"), u = o => m.setAttribute("aria-expanded", o); m.onclick = () => u(m.getAttribute("aria-expanded") !== "true"); $("menu").addEventListener("click", () => u(false)); $("scena").addEventListener("pointerdown", () => u(false)); }   // menu na telefonie
 $("b-cofnij").onclick = cofnij;
 async function cofnij() {
   if (hist.length < 2) return; $("b-cofnij").disabled = true; const o = JSON.parse(hist[hist.length - 2]);

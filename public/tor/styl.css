@@ -62,10 +62,12 @@ dialog{border:1px solid var(--tusz);background:var(--pan);color:inherit;max-widt
 dialog label{display:block;margin:10px 0}dialog input:not([type=checkbox]):not([type=range]){display:block;width:100%;border:1px solid var(--tusz);padding:7px 9px;background:#fff}dialog input[type=range]{display:block;width:100%}dialog .ch input{margin-right:8px}
 .rz{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}dialog hr{border:0;border-top:1px solid var(--lin);margin:16px 0}#wzory,#wczesniejsze{display:grid;gap:8px;margin:12px 0}#wczesniejsze h3{margin:6px 0 0;font-size:15px}#wzory button,#wczesniejsze button{text-align:left;padding:10px 12px}#wzory small,#wczesniejsze small{display:block;color:var(--drugi)}
 #arkusz{display:none}
+#b-menu{display:none}
 @media (max-width:1180px) and (min-width:861px){main{grid-template-columns:minmax(0,1fr) 380px}header strong{display:none}}
 @media (max-width:860px){
- html,body{height:auto}body{display:block}header{flex-wrap:wrap;gap:8px}nav{flex-wrap:wrap;width:100%}nav button{flex:1 1 auto;padding:5px 8px}
- main{display:block}#scena{height:62vh}#gracz{flex-wrap:wrap}#gracz input{flex:1 1 40%}#gracz select{flex:1 1 28%;min-width:0}#moj{bottom:106px;left:12px;right:12px;width:auto}#hud{min-width:0;font-size:13px;padding:5px 8px;top:102px}#zrodlo{bottom:102px;font-size:12px;right:0;left:0;max-width:none}.legenda{display:none}#hud b{font-size:22px}.warstwy{top:62px}#kom{bottom:140px;width:90%}#panel{border-left:0;border-top:1px solid var(--tusz);padding:16px 14px}#tor{height:180px}button{min-height:44px}.pole button{width:46px}.pole input{min-height:44px}.legenda{display:none}.gora button{min-height:40px}
+ html,body{height:auto}body{display:block}body:not(.las) header{flex-wrap:wrap;gap:8px;padding:6px 12px;position:relative;z-index:6}body:not(.las) header strong{display:none}#b-menu{display:block}#b-menu[aria-expanded=true]{background:var(--tusz);color:#fff}
+ #menu{display:none;width:100%;grid-template-columns:1fr 1fr;gap:6px;padding-bottom:4px}#b-menu[aria-expanded=true]~#menu{display:grid}#menu .przy{justify-content:center;min-height:44px}#menu .gl{grid-column:1/-1}
+ main{display:block}#scena{height:62vh}#dodaj{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#dodaj>*{flex:none}#gracz{flex-wrap:wrap}#gracz input{flex:1 1 40%}#gracz select{flex:1 1 28%;min-width:0}#moj{bottom:106px;left:12px;right:12px;width:auto}#hud{min-width:0;font-size:13px;padding:5px 8px;top:102px}#zrodlo{bottom:102px;font-size:12px;right:0;left:0;max-width:none}.legenda{display:none}#hud b{font-size:22px}.warstwy{top:62px}#kom{bottom:140px;width:90%}#panel{border-left:0;border-top:1px solid var(--tusz);padding:16px 14px}#tor{height:180px}button{min-height:44px}.pole button{width:46px}.pole input{min-height:44px}.legenda{display:none}.gora button{min-height:40px}
 }
 @media print{
  @page{size:A4;margin:13mm}html,body{height:auto;background:#fff}body{display:block;font-size:11pt}header,main,dialog{display:none!important}#arkusz{display:block}
@@ -73,3 +75,5 @@ dialog label{display:block;margin:10px 0}dialog input:not([type=checkbox]):not([
  #arkusz section{break-before:page}#arkusz tr,#arkusz svg{break-inside:avoid}#arkusz .wazne ul{margin:3pt 0 0;padding-left:14pt;font-weight:400}#arkusz .wazne{border:1pt solid #000;padding:5pt 8pt;font-weight:600}#arkusz p{margin:5pt 0}svg.tech *{stroke-opacity:1}svg.tech .ziemia{fill:#ddd}svg.tech .ug{stroke:#000}svg.tech .ugt{fill:#000}
 }
 nav a.przy{display:inline-flex;align-items:center;border:1px solid var(--tusz);color:var(--tusz);text-decoration:none;padding:4px 11px}nav a.przy:hover{background:#dfe6e3}
+/* na stojąco scena zostaje na górze, żeby przy zmianie wymiarów było widać skutek */
+@media (max-width:860px) and (min-height:600px){body:not(.las) #scena{position:sticky;top:0;height:46vh;z-index:3;border-bottom:1px solid var(--tusz)}}

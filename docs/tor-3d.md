@@ -99,3 +99,9 @@ Mapa lasu z LIDAR-u i przejście do projektanta (`#tu=E,N`): [`lidar.md`](lidar.
 - Link do szkicu: `#szkic=…` (cała trasa jest w linku, nic nie idzie na serwer).
 - Drzewa ze średniej odległości są celowo kanciaste, a las rozsuwa się przy trasach. Tomek to zatwierdził 25.12.2026.
 
+
+### Telefon i tablet
+- `menu.js`: do 1100 px szerokości albo na ekranie dotykowym mapa zajmuje cały ekran, a „Trasy", „Warstwy", „Narzędzia", „Profil" i „Opis" otwiera pasek przycisków (na telefonie na dole, na tablecie w nagłówku). Dotknięcie mapy chowa panel i nic więcej nie robi. Układ jest w jednym bloku na końcu `las.css`.
+- Zawartość panelu dzieli atrybut `data-g` w `las.html`; na szerokim ekranie widać wszystko naraz jak dotąd.
+- Projektant na telefonie: menu pod przyciskiem, przyciski elementów w jednym przewijanym rzędzie, a scena stoi na górze, gdy zmienia się wymiary.
+- Szczyty (`GORY` w `mapa.js`): nazwy z OpenStreetMap, położenie i wysokość z najwyższego punktu skanu.

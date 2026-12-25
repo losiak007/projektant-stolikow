@@ -18,13 +18,10 @@ body.las{display:block;overflow:hidden;background:#c7d1d0}
 #lad{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:var(--pan)}#lad p{font-size:24px;font-weight:600}
 .jedzie #lewy,.jedzie #karta{display:none}
 .etykiety .tr{font-weight:600}.etykiety .tr.lacz{font-weight:500;background:rgba(242,245,244,.8)}
-@media (max-width:760px){.las header span{display:none}.las header strong{flex:1}#lewy{right:12px;width:auto;top:56px;padding:8px 10px;max-height:46%}#lewy h1{display:none}#lista{display:flex;overflow-x:auto;gap:6px}#lista button{width:auto;flex:none;border:1px solid var(--lin);white-space:nowrap}#lista button small{display:none}#lista button{grid-template-columns:8px auto}#wiecej .war>label:last-child{display:none}#karta{top:auto;bottom:114px;left:12px;right:12px;width:auto}#jazda{top:auto;bottom:180px}#hud2{min-width:220px}#profil{height:88px}#karta .rz{grid-template-columns:1fr 1fr}}
 .las header strong{display:block}#lewy details{border-top:1px solid var(--lin);margin-top:8px;padding-top:6px;font-size:14px}#lewy summary{cursor:pointer}#warstwy{display:grid;grid-template-columns:1fr 1fr;gap:1px 6px}#warstwy label,#warstwy p{margin:0;font-size:15px}#warstwy input{margin:0 6px 0 0;vertical-align:-1px}#warstwy small{color:var(--drugi);font-size:13px}#warstwy p{grid-column:1/-1;color:var(--drugi)}.war label:first-child{font-weight:600}
 #leg{position:fixed;right:12px;bottom:116px;z-index:3;background:var(--pan);padding:8px 12px;display:grid;gap:2px;font-size:15px}#leg[hidden]{display:none}#leg i{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px}#leg small{color:var(--drugi);font-size:13px}
 .etykiety .miejsc{font-weight:500;color:#14201d;background:none;text-shadow:0 0 3px #f2f5f4,0 0 3px #f2f5f4,0 0 6px #f2f5f4}.etykiety .duze{font-size:20px;font-weight:600}
-@media (max-width:760px){#leg{bottom:96px;font-size:13px}}
 #lewy .ub{border-top:1px solid var(--lin)}#wiecej .war{border-top:0;padding-top:4px}.ub{grid-template-columns:1fr!important}
-@media (max-width:760px){#lista{scrollbar-width:none}#lewy{max-height:64%}#wiecej,#lewy details{margin-top:6px}}
 #karta{max-height:calc(100% - 178px);overflow:auto;scrollbar-width:thin}#karta h3,#moje h3{font-size:15px;margin:10px 0 4px;font-weight:600}#karta .zam{float:right;min-height:28px;padding:1px 9px;margin:0 0 4px 8px}
 #karta .strefy{display:flex;height:12px;margin:0 0 5px;border:1px solid var(--tusz)}#karta .klucz{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:14px;margin:0 0 8px}#karta .klucz i{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px}
 #karta .miejsca{list-style:none;margin:0 0 8px;padding:0}#karta .miejsca button{width:100%;text-align:left;border:0;border-top:1px solid var(--lin);background:none;padding:4px 2px;min-height:32px;line-height:1.25;color:var(--tusz)}#karta .miejsca button:hover{background:#dfe6e3}#karta .miejsca button[aria-pressed=true]{background:var(--tusz);color:#fff}#karta .miejsca b{font-weight:600}
@@ -33,11 +30,41 @@ body.las{display:block;overflow:hidden;background:#c7d1d0}
 #moje button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--lin);background:none;padding:3px 4px;min-height:28px;color:var(--tusz)}#moje button[aria-pressed=true]{background:var(--tusz);color:#fff}
 #haki{position:fixed;inset:0;z-index:2;pointer-events:none}#haki button{position:absolute;left:-7px;top:-7px;width:14px;height:14px;min-height:0;padding:0;border:2px solid var(--tusz);background:#fff;border-radius:50%;pointer-events:auto;cursor:grab;touch-action:none}#haki button.gw{left:-10px;top:-10px;width:20px;height:20px;border-width:3px}#haki button[aria-pressed=true]{background:#d6126b}#haki button::after{content:"";position:absolute;inset:-9px}
 .etykiety .zle{background:#ae1f2b;color:#fff;font-weight:600}#profil .pusty{margin:0;padding:34px 16px;color:var(--drugi)}.szkicuje #sc canvas{cursor:crosshair}
-@media (max-width:760px){#karta{max-height:44%}.szkicuje #lewy{display:none}#haki button::after{inset:-14px}}
 #moje .mw{display:flex;align-items:center;gap:6px;border-top:1px solid var(--lin)}#moje .mw button{border:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#moje .mw i{display:inline-block;width:9px;height:14px;margin-right:8px;vertical-align:-2px;box-shadow:inset 0 0 0 1px #14201d55}#moje .mw small{float:right;font-size:14px;opacity:.8;margin-left:6px}#moje .uw{font-size:13px;color:var(--drugi);margin:6px 0}#moje .uw button{display:inline;width:auto;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font-size:13px}
 #karta.szeroka{width:min(620px,calc(100vw - 410px))}#karta .por{font-size:15px}#karta .por td{font-weight:500;color:var(--tusz);white-space:nowrap}#karta .por td.zle{color:#ae1f2b;font-weight:600}#karta .por tr:first-child td{color:var(--drugi);white-space:normal}#karta .por button{border:0;background:none;padding:2px 0;min-height:28px;text-align:left;color:var(--tusz);font-weight:600}#karta .por button:hover{text-decoration:underline}#karta .por i{display:inline-block;width:9px;height:14px;margin-right:7px;vertical-align:-2px;box-shadow:inset 0 0 0 1px #14201d55}
-@media (min-width:761px){body:has(#karta:not([hidden])) #leg{right:370px}body:has(#karta.szeroka:not([hidden])) #leg{display:none}}#leg a{color:inherit}
+@media (min-width:1101px) and (pointer:fine){body:has(#karta:not([hidden])) #leg{right:370px}body:has(#karta.szeroka:not([hidden])) #leg{display:none}}#leg a{color:inherit}
 #warstwy label{display:grid;grid-template-columns:auto 1fr;gap:0 8px;align-items:start;line-height:1.25;padding:2px 0}#warstwy label input{margin:2px 0 0}
 
 #inne-l{max-height:210px;overflow:auto;scrollbar-width:thin;margin-top:4px}#inne-l button small{white-space:nowrap}
+.etykiety .gora{font-weight:600;border:1px solid var(--tusz);line-height:19px}.etykiety .gora::before{content:"";display:inline-block;border:5px solid transparent;border-top:0;border-bottom:9px solid var(--tusz);margin-right:3px}
 .etykiety .inna{background:#2f5bd0;color:#fff;font-weight:500;font-size:13px}
+#pasek,#j-opc,#karta .mob{display:none}
+/* telefon i tablet: mapa na cały ekran, panele wysuwa pasek przycisków (menu.js) */
+@media (max-width:1100px),(pointer:coarse){
+ body.las{--dol:0px;--prof:0px;--sr:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-left,0px)}body.zprof{--prof:92px}body.jedzie{--prof:84px}
+ .las header{padding-left:calc(14px + var(--sl));padding-right:calc(14px + var(--sr))}.las header a{white-space:nowrap}
+ #pasek{display:flex;gap:6px}#pasek button{min-height:40px;padding:4px 13px;background:var(--pan)}.jedzie #pasek{display:none}#pasek button[aria-pressed=true]{background:var(--tusz);color:#fff}
+ #profil{display:none;height:var(--prof)}.zprof #profil,.jedzie #profil{display:block;bottom:var(--dol)}
+ #lewy,#karta,#karta.szeroka{display:none;top:60px;bottom:auto;width:340px;max-height:calc(100% - 76px - var(--prof));overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:1px solid var(--tusz)}
+ #lewy{left:calc(12px + var(--sl))}#karta{right:calc(12px + var(--sr))}#karta.szeroka{width:min(620px,calc(100vw - 24px))}
+ body[data-menu=trasy] #lewy,body[data-menu=warstwy] #lewy,body[data-menu=narz] #lewy,body[data-menu=karta] #karta{display:block}.jedzie #lewy,.jedzie #karta{display:none!important}
+ #lewy>*{display:none}body[data-menu=trasy] #lewy>[data-g~=trasy],body[data-menu=warstwy] #lewy>[data-g~=warstwy],body[data-menu=narz] #lewy>[data-g~=narz]{display:block}body[data-menu] #lewy>.rz,body[data-menu] #lewy>.war{display:none}
+ body[data-menu=trasy] #lewy>.rz[data-g=trasy],body[data-menu=narz] #lewy>.rz[data-g=narz]{display:flex}body[data-menu=warstwy] #lewy>.war{display:grid;border-top:0;padding-top:0}
+ #lewy button,#karta button,#karta a.przy,#lewy select{min-height:44px}#karta a.przy{padding:10px 5px}.ltras button{min-height:44px;padding:4px 6px}.ltras button i{height:26px}#inne-l{max-height:none}#moje button{min-height:44px}#moje input[type=checkbox]{width:24px;height:24px;margin:0 4px}#karta .miejsca button{min-height:44px}#karta .zam{min-height:40px;padding:4px 12px}#moje .uw button{min-height:0}
+ #lewy summary{padding:10px 0;font-size:16px}#wiecej>summary{display:none}#lewy details#wiecej{border-top:1px solid var(--lin)}
+ #warstwy{gap:0 10px}#warstwy label{font-size:16px;padding:9px 0;align-items:center}#warstwy label input{width:22px;height:22px;margin:0}.war input[type=range]{height:36px}
+ #karta .mob{display:grid;grid-template-columns:1fr 1fr}
+ #leg{right:calc(12px + var(--sr));bottom:calc(var(--dol) + var(--prof) + 10px);font-size:14px}body[data-menu] #leg{display:none}.las #kom{bottom:calc(var(--dol) + var(--prof) + 16px);width:max-content;max-width:min(340px,92vw)}
+ #haki button::after{inset:-14px}
+ #jazda{right:calc(12px + var(--sr));justify-items:stretch}#jazda button{min-height:44px}#j-opc{display:block}#jazda #j-kon{order:-1}#jazda:not(.otw) :not(#j-opc,#j-kon){display:none}#j-opc[aria-expanded=true]{background:var(--tusz);color:#fff}
+ #ster{left:calc(12px + var(--sl));right:calc(12px + var(--sr));bottom:calc(var(--prof) + 12px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-width:760px){
+ body.las{--dol:calc(54px + env(safe-area-inset-bottom,0px))}body.jedzie{--dol:env(safe-area-inset-bottom,0px)}
+ .las header span{display:none}.las header strong{flex:1}
+ #pasek{position:fixed;left:0;right:0;bottom:0;height:var(--dol);gap:0;background:var(--pan);border-top:1px solid var(--tusz);padding-bottom:env(safe-area-inset-bottom,0px)}#pasek button{flex:1;border:0;min-height:53px;padding:0 4px;font-size:15px;font-weight:600}#pasek button+button{border-left:1px solid var(--lin)}
+ #lewy,#karta,#karta.szeroka{left:0;right:0;top:auto;width:auto;bottom:calc(var(--dol) + var(--prof));border-width:1px 0 0}#lewy{max-height:min(62%,calc(100% - 60px - var(--dol) - var(--prof)))}#karta,#karta.szeroka{max-height:44%}
+ #hud2{left:12px;transform:none;min-width:0;width:calc(100% - 150px);padding:8px 10px}#hud2 b{font-size:32px}#hud2 p{font-size:14px}
+}
+@media (max-width:760px) and (orientation:portrait){#lewy h1{font-size:20px;margin-bottom:6px}}
+@media (max-width:1100px) and (max-height:500px){.las header span{display:none}.las header strong{flex:1}#hud2 b{font-size:28px}}
