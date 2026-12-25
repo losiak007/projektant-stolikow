@@ -1,6 +1,6 @@
 /* Las 3D: scena na cały ekran, na niej wąskie panele w stylu projektanta */
 body.las{display:block;overflow:hidden;background:#c7d1d0}
-#sc,#sc canvas{position:fixed;inset:0;display:block;touch-action:none}#etyk{position:fixed;inset:0;z-index:1}
+#sc,#sc canvas{position:fixed;inset:0;display:block;touch-action:none}#etyk{position:fixed;inset:0;z-index:1}#napisy{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 .las header{position:fixed;left:0;right:0;top:0;z-index:4;background:var(--pan);height:48px}.las header span{flex:1;color:var(--drugi)}.las header a{color:var(--swierk)}
 #lewy{position:fixed;left:12px;top:60px;width:292px;z-index:3;background:var(--pan);padding:12px 14px;max-height:calc(100% - 178px);scrollbar-width:thin;overflow:auto}
 #lewy h1{font-size:24px;line-height:1.1;margin:0 0 8px;font-weight:600}

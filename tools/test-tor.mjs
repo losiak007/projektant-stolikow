@@ -158,4 +158,10 @@ const pr = dl => ({ typ: "prosta", dl });
   const w = 65, H = new Float32Array(w * w), O = f => { for (let i = 0; i < H.length; i++) H[i] = f(i % w - 32, (i / w | 0) - 32); const r = otwartosc(H, w, 12, 41, 1, 1); return [r[2 * (20 * 41 + 20)], r[2 * (20 * 41 + 20) + 1]]; };
   const ro = O((x, z) => .3 * z - .3 * Math.exp(-x * x / 2)), gr = O((x, z) => .3 * z + .3 * Math.exp(-x * x / 2)), pl = O((x, z) => .3 * z + .1 * x); ok("otwartość: rynna ciemna, grzbiet jasny, równy stok zero", ro[0] < -.03 && gr[0] > .03 && bl(pl[0], 0, 1e-6) && bl(pl[1], 0, 1e-6), `${ro[0].toFixed(3)} / ${gr[0].toFixed(3)}`);
 }
+{ // ulice z OpenStreetMap: linie i napisy mieszczą się na mapie, a nieoficjalne single nie wyciekają po nazwie
+  const { readFileSync } = await import("node:fs"), U = JSON.parse(readFileSync(new URL("../public/tor/dane/las/ulice.json", import.meta.url))), P = JSON.parse(readFileSync(new URL("../public/tor/dane/las/przeglad.json", import.meta.url)));
+  let poza = 0; for (const L of [...U.l.map(q => q.slice(1)), ...U.n.map(q => q.slice(2))]) { let a = 0, b = 0; for (let i = 0; i < L.length; i += 2) { a += L[i]; b += L[i + 1]; if (a < 0 || b < 0 || a > P.bokX * 10 || b > P.bokZ * 10) poza++; } }
+  ok("ulice: wszystko na mapie", !poza && U.l.length > 3000 && U.n.length > 1000, `${U.l.length} odcinków, ${U.n.length} napisów`);
+  const zakaz = [...U.n, ...U.p].map(q => q[0]).filter(n => /hash|singiel|singl|\(z jazd\)|bez nazwy/i.test(n)); ok("ulice: bez nazw singli", !zakaz.length, zakaz.join());
+}
 console.log(zle ? `\n${zle} BŁĘDÓW` : "\nWszystko przechodzi"); process.exit(zle ? 1 : 0);

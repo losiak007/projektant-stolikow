@@ -24,9 +24,13 @@ Strona `public/tor/las.html` (kod: `mapa.js`, dostęp do danych: `las.js`). Obsz
 - „Nachylenie stoków": spadek terenu z promieniem 3 m, progi 4, 10, 30 i 50%.
 - „Woda po ulewie": powierzchnia zlewni co 2 m, `tools/woda.py`. Nie wie o przepustach i wsiąkaniu.
 - „Ścieżki i drogi leśne": OpenStreetMap (ODbL), `tools/sciezki.py`. W pliku publicznym są same linie, bez nazw singli.
+- „Ulice i nazwy": OpenStreetMap (ODbL), `tools/ulice.py`. Linie idą do tekstury jak ścieżki, napisy wzdłuż ulic rysuje `napisy.js` na płótnie nad sceną. Są też dojazdy pożarowe z numerami, strumienie, stawy, wzgórza, polany, przystanki i parkingi przy lesie. Ścieżek i dróg z oznaczeniem mtb tu nie ma. Zapytanie do Overpass API:
+  ```
+  [out:json][timeout:180][bbox:53.439,14.46,53.570,14.642]; ( way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service|road)(_link)?$"]; way[highway=track][name]; way[railway~"^(rail|tram|light_rail|narrow_gauge)$"]; way[natural=water][name];relation[natural=water][name]; way[waterway~"^(river|stream|canal)$"][name]; nwr[place=locality][name];nwr[natural~"^(peak|spring|stone|tree)$"][name]; nwr[tourism~"^(viewpoint|attraction|picnic_site)$"];nwr[amenity~"^(parking|shelter)$"]; nwr[leisure=park][name];nwr[leisure=nature_reserve][name];nwr[landuse=forest][name]; node[railway=tram_stop];node[highway=bus_stop][name]; nwr[historic][name]; ); out tags geom;
+  ```
 
 ## Pozostałe źródła
-Ortofotomapa i budynki (BDOT10k): GUGiK. Drzewostany: Bank Danych o Lasach, publiczne API. Ścieżki: © autorzy OpenStreetMap.
+Ortofotomapa i budynki (BDOT10k): GUGiK. Drzewostany: Bank Danych o Lasach, publiczne API. Ścieżki, ulice i nazwy: © autorzy OpenStreetMap.
 
 ## Przebudowa danych
 `python tools/las-mapa.py katalog_arkuszy obrys.npy bdl.json katalog_bdot public/tor/dane/miejsca.json public/tor/dane/las` (ok. 3 min).
