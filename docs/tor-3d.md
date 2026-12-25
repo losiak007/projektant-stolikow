@@ -105,3 +105,12 @@ Mapa lasu z LIDAR-u i przejście do projektanta (`#tu=E,N`): [`lidar.md`](lidar.
 - Zawartość panelu dzieli atrybut `data-g` w `las.html`; na szerokim ekranie widać wszystko naraz jak dotąd.
 - Projektant na telefonie: menu pod przyciskiem, przyciski elementów w jednym przewijanym rzędzie, a scena stoi na górze, gdy zmienia się wymiary.
 - Szczyty (`GORY` w `mapa.js`): nazwy z OpenStreetMap, położenie i wysokość z najwyższego punktu skanu.
+
+### Jazda po lesie: ziemia, ścieżka, zieleń, kolarz
+- Ścieżka nie jest osobnym pasem. `Pole` w `liscie.js` trzyma odległość od osi trasy (oczko 25 cm, 160 × 160 m wokół roweru), a shader ziemi rysuje z niej ubitą ziemię, naniesione liście i brzeg. Kształt terenu zostaje dokładnie taki jak na skanie. Pole obejmuje też trasy nieoficjalne.
+- Przebieg ścieżki jest prawdziwy, a jej szerokość i wygląd (kamyki, liście) są umowne. Paprocie i trawa też są dekoracją; drzewa stoją tam, gdzie widzi je LiDAR, a gatunek idzie z BDL.
+- Tekstury kory, liści i ściółki liczy przeglądarka przy starcie, w repo nie ma plików graficznych.
+- `podKoronami` dokłada plamy słońca (`uPl.ile`: 1 w drzewostanie, 0,25 poza nim, 0 na mapie). W jeździe działa mapowanie tonów ACES, na mapie nie.
+- Drzewa mają dwa poziomy szczegółów (`userData.lod`), a grunt 25 cm wokół roweru. Gdy klatka trwa dłużej niż ok. 36 ms, jazda sama obniża rozdzielczość.
+- Telefon dostaje na mapie te same kafle 25 cm i cieniowanie co komputer, tylko w mniejszym promieniu.
+- `Ludzik.poza(N, t, dod)`: trzeci argument (korba, pedałowanie, skręt) podaje tylko jazda. Projektant go nie używa, więc poza na stolikach się nie zmieniła.

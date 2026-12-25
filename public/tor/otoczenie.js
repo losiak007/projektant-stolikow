@@ -17,6 +17,23 @@ export function niebo() {
   const k = new T.Mesh(new T.SphereGeometry(600, 32, 16), m); k.renderOrder = -10; k.frustumCulled = false; return k;
 }
 
+// Tło do jazdy: dalszy las we mgle, tam gdzie kończą się prawdziwe drzewa ze skanu. Kolor mgły ten sam co w scenie.
+export function tloLasu(mgla) {
+  const m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { uM: { value: mgla } },
+    vertexShader: "varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `varying vec3 d;uniform vec3 uM;
+      float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+      float s(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      float pnie(float a,float n,float w){float i=floor(a*n),f=fract(a*n)-.5,o=(h(vec2(i,n))-.5)*.6,g=w*(.5+h(vec2(n,i)));return (1.-smoothstep(g,g+.10,abs(f-o)))*step(.25,h(vec2(i+.5,n)));}
+      void main(){ vec3 n=normalize(d); float a=atan(n.z,n.x)/6.2831853+.5,y=n.y; vec3 c=mix(uM,vec3(.86,.93,.90),smoothstep(.0,.5,y));
+        float ko=s(vec2(a*170.,y*46.))*.5+s(vec2(a*420.,y*120.))*.3+s(vec2(a*900.,y*260.))*.2, prog=mix(.80,.34,smoothstep(.05,.24,y))+.30*smoothstep(.45,.95,y);
+        float p1=pnie(a,340.,.10),p2=pnie(a+.31,190.,.13); float ni=1.-smoothstep(.10,.30,y); c=mix(c,uM*.86,p1*.55*ni); c=mix(c,uM*.74,p2*.6*ni); c=mix(c,uM*vec3(.66,.80,.56),smoothstep(prog-.07,prog+.07,ko)*.72);
+        c=mix(uM,c,smoothstep(-.03,.03,y)); gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }` });
+  const k = new T.Mesh(new T.SphereGeometry(600, 48, 24), m); k.renderOrder = -10; k.frustumCulled = false; k.visible = false; return k;
+}
+
 function zlacz(cz) {                                   // [geometria, kolor] → jedna geometria z kolorem wierzchołków
   const P = [], N = [], C = [];
   for (const [g0, kol] of cz) { const g = g0.index ? g0.toNonIndexed() : g0, c = new T.Color(kol); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) C.push(c.r, c.g, c.b); }
