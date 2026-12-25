@@ -5,12 +5,12 @@ Strona `public/tor/las.html` (kod: `mapa.js`, dostęp do danych: `las.js`). Obsz
 ## Trzy poziomy terenu
 | Poziom | Siatka | Skąd | Gdzie |
 |---|---|---|---|
-| dokładny | 0,25 m (siatka 0,25 m do 80 m od środka widoku, dalej 0,5 m; cieniowanie 0,25 m) | chmura punktów LIDAR 2022 (GUGiK), `tools/lidar.py`, potem `tools/rzezba25.py` | pas przy singlach i Bike Park oraz przy innych ścieżkach rowerowych z OpenStreetMap, a wokół Bike Parku cały kwadrat ok. 0,9 × 1 km i cała okolica Gubałówki ok. 1,4 × 1,4 km, razem 1826 kafli po 64 m |
+| dokładny | 0,25 m (siatka 0,25 m do 80 m od środka widoku, dalej 0,5 m; cieniowanie 0,25 m) | chmura punktów LIDAR 2022 (GUGiK), `tools/lidar.py`, potem `tools/rzezba25.py` | pas przy singlach i Bike Park oraz przy innych ścieżkach rowerowych z OpenStreetMap, a wokół Bike Parku cały kwadrat ok. 0,9 × 1 km i cała okolica Gubałówki ok. 1,4 × 1,4 km; od 25.12.2026 także leśne ścieżki w Lesie Arkońskim oraz w Skolwinie, Stołczynie i Przęsocinie; razem 4825 kafli po 64 m |
 | średni | 1 m (siatka 2 m, cieniowanie 1 m) | NMT 1 m z nalotu 2022, luki z 2019 | cały obszar, 481 kafli po 512 m |
 | ogólny | 10 m | jak wyżej | cały obszar, `przeglad.bin` |
 
 ## Zmierzona dokładność
-- Kafle 0,25 m, sprawdzian na co dziesiątym punkcie odłożonym przed liczeniem: błąd średniokwadratowy 2,5 cm, 95% punktów do 5,0 cm (1452 kafle, 1,30 mln punktów). Dołożone 374 kafle wokół Gubałówki: 2,5 cm i 5,1 cm (1,66 mln punktów).
+- Kafle 0,25 m, sprawdzian na co dziesiątym punkcie odłożonym przed liczeniem: błąd średniokwadratowy 2,5 cm, 95% punktów do 5,0 cm (1452 kafle, 1,30 mln punktów). Dołożone 374 kafle wokół Gubałówki: 2,5 cm i 5,1 cm (1,66 mln punktów). Po dołożeniu 2999 kafli (Las Arkoński, Skolwin, Stołczyn, Przęsocin) całość: 2,5 cm i 5,0 cm (4825 kafli, 4,71 mln punktów). Sześć kafli pominięto, bo laser dał tam za mało punktów gruntu; zostaje teren co 1 m.
 - Siatka 0,5 m rysowana wcześniej przy kamerze gubiła względem danych do 5 cm (99% oczek), na krawędziach miejscami ponad 40 cm. Dlatego z bliska jest teraz pełne 0,25 m.
 - Te same punkty, stara i nowa metoda (48 833 punkty z arkusza koło Garbatej i Celestynki): wszędzie 2,8 → 2,2 cm, na ostrych formach (10% najostrzejszych) 4,4 → 2,9 cm.
 - Sprawdzone i odrzucone: dołożenie nalotu 2019 do 2022 pogarsza wynik (2,1 → 2,7 cm), drugi przebieg z odrzucaniem punktów odstających nic nie zmienia, gęstsza siatka niż 0,25 m też nie.
