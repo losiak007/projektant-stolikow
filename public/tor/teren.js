@@ -22,6 +22,13 @@ export function doPuwg(lat, lon) {
   return { N: k * A * X - 5300000, E: k * A * E + 500000 };
 }
 
+// PUWG 1992 → WGS84: Newton na powyższym wzorze, dokładność poniżej milimetra
+export function zPuwg(E, N) {
+  let lat = (N + 5300000) / 111200 + 0.02, lon = 19 + (E - 500000) / (111300 * Math.cos(lat * Math.PI / 180));
+  for (let i = 0; i < 8; i++) { const p = doPuwg(lat, lon), a = doPuwg(lat + 1e-5, lon), b = doPuwg(lat, lon + 1e-5), nl = (a.N - p.N) / 1e-5, el = (a.E - p.E) / 1e-5, no = (b.N - p.N) / 1e-5, eo = (b.E - p.E) / 1e-5, W = nl * eo - no * el, dN = N - p.N, dE = E - p.E; lat += (dN * eo - dE * no) / W; lon += (dE * nl - dN * el) / W; if (Math.abs(dN) + Math.abs(dE) < 1e-5) break; }
+  return { lat, lon };
+}
+
 // "50,1234 19,5678", "50.1234, 19.5678" albo link z Google Maps (@lat,lon)
 export function czytajWspolrzedne(tekst) {
   const t = String(tekst).trim();

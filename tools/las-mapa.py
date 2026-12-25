@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Mapa 3D całego lasu: python las-mapa.py katalog_arkuszy obrys.npy bdl.json katalog_bdot public/tor/dane/miejsca.json public/tor/dane/las
 Arkusze: NMT i NMPT GUGiK 1:5000 jako npz {A cm, e, n (lewy górny róg), k}. BDL: wydzielenia z ogcapi.bdl.lasy.gov.pl.
-BDOT10k: katalogi SHP powiatów. Uruchamiać po lidar.py (z jego kafli bierze wysokości singla)."""
+BDOT10k: katalogi SHP powiatów. Uruchamiać po lidar.py (z jego kafli bierze wysokości singla).
+Sama rzeźba: python las-mapa.py --rzezba katalog_arkuszy obrys.npy public/tor/dane/las"""
 import glob, gzip, json, math, os, struct, sys, time
 sys.dont_write_bytecode = True
 from concurrent.futures import ThreadPoolExecutor
@@ -14,7 +15,7 @@ import lidar as L
 
 E0, E1, N0, N1 = 199600, 210600, 629000, 642600          # obszar, m (obrys jest w środku)
 KR, PZ, PM, KG, CH = 10, 1.5, 10 / 3, 5, 1000            # siatka, zdjęcie, mapa, raster drzewostanów, porcja drzew [m]
-KT, KS = 512, 2                                          # kafel dokładnej rzeźby i jego krok [m]
+KT, KS = 512, 1                                          # kafel dokładnej rzeźby i jego krok [m]
 ROKI = ('2019', '2022')                                  # NMT: późniejszy na liście wygrywa (oba naloty wczesną wiosną, bez liści)
 WE = (202400, 634400, 3000 * 1.8, 5400)                  # dokładniejsza tekstura wokół singli: E, N, bok, bok
 Image.MAX_IMAGE_PIXELS = None
@@ -47,31 +48,39 @@ def maska(k=1):
 def zapisz(a, p, q=80): Image.fromarray(np.clip(a, 0, 255).astype('u1')).save(p, quality=q, method=6)
 
 
-def kafel(plik):
-    b = gzip.decompress(open(plik, 'rb').read()); _, rok, base, n, _ = struct.unpack('<3sBiHH', b[:12]); N = L.N
-    d = np.frombuffer(b[12:12 + 2 * N * N], '<i2').reshape(N, N).astype(np.int64).copy(); d[:, 0] = np.cumsum(d[:, 0]); return (np.cumsum(d, 1) + base) / 100
+def kafel(plik): return L.czytaj_kafel(plik)[0]
 
 
-def main():
-    ark, obr, bdl, bdot, miejsca, cel = sys.argv[1:]; M = json.load(open(miejsca, encoding='utf-8')); O = np.load(obr)
-    x = np.r_[O[-3:], O, O[:3]]; t = np.arange(len(x)); tt = np.arange(3, 3 + len(O), 1 / 8); O = np.c_[[nd.gaussian_filter1d(np.interp(tt, t, x[:, c]), 6, mode='wrap') for c in (0, 1)]].T     # gładki obrys
-    im, d, px = maska(KR); d.polygon(px(O), fill=255); wobr = np.asarray(im) > 0
-    A = pole(ark, 'nmt'); im, d, px = maska(1); d.polygon(px(O), fill=255); wew = np.asarray(im) > 0; luki = np.mean(~np.isfinite(A[wew])); print('NMT: luki w obrysie %.3f%%' % (100 * luki), flush=True)
-    if luki > .002: sys.exit('Brakuje arkuszy terenu w obrysie. Nie robię mapy, bo w dziurach wyszłyby zmyślone paski.')
-    m = nd.zoom(A[::4, ::4], 1, order=0); q = nd.distance_transform_edt(~np.isfinite(m), return_distances=False, return_indices=True); m = m[tuple(q)]; A = np.where(np.isfinite(A), A, np.repeat(np.repeat(m, 4, 0), 4, 1)[:WY, :SZ])
-    # wysokości co 10 m
-    G = nd.gaussian_filter(A, 2.5); nx, nz = SZ // KR + 1, WY // KR + 1; yy, xx = np.meshgrid(np.minimum(np.arange(nz) * KR, WY - 1), np.minimum(np.arange(nx) * KR, SZ - 1), indexing='ij'); W = np.round(G[yy, xx] * 100).astype(np.int64)
-    dl = nd.binary_dilation(np.pad(wobr, ((0, 1), (0, 1)), mode='edge'), iterations=4); W[~dl] = 0; dd = np.diff(np.c_[np.zeros((nz, 1), np.int64), W], axis=1); dd[1:, 0] = np.diff(W[:, 0]); open(f'{cel}/przeglad.bin', 'wb').write(gzip.compress(dd.astype('<i2').tobytes(), 9, mtime=0)); del G
-    # dokładna rzeźba: kafle 512 m, wysokość co 2 m z dokładnością 2 cm, z jednym oczkiem zapasu dookoła
-    os.makedirs(f'{cel}/r', exist_ok=True); [os.remove(q) for q in glob.glob(f'{cel}/r/*.bin')]; B = nd.gaussian_filter(A, .9); kr = nd.binary_dilation(wobr, iterations=5); LR = []; q = KT // KS + 3
+def rzezba(A, wobr, cel):
+    """Kafle 512 m, wysokość co KS m z dokładnością 1 cm, z jednym oczkiem zapasu dookoła."""
+    os.makedirs(f'{cel}/r', exist_ok=True); [os.remove(q) for q in glob.glob(f'{cel}/r/*.bin')]; B = nd.gaussian_filter(A, .45 * KS); kr = nd.binary_dilation(wobr, iterations=5); LR = []; q = KT // KS + 3
     for i in range(E0 // KT, E1 // KT + 1):
         for j in range(N0 // KT, N1 // KT + 1):
             m = kr[max(0, (N1 - (j + 1) * KT) // KR):max(0, (N1 - j * KT) // KR + 1), max(0, (i * KT - E0) // KR):max(0, ((i + 1) * KT - E0) // KR + 1)]
             if not m.any(): continue
             r = np.clip(N1 - (j + 1) * KT + (np.arange(q) - 1) * KS, 1, WY - 1); c = np.clip(i * KT - E0 + (np.arange(q) - 1) * KS, 1, SZ - 1)
-            Z = np.round((B[np.ix_(r - 1, c - 1)] + B[np.ix_(r, c - 1)] + B[np.ix_(r - 1, c)] + B[np.ix_(r, c)]) / 4 * 50).astype(int); D = np.diff(np.diff(np.pad(Z, ((1, 0), (1, 0))), axis=0), axis=1).astype('<i2').tobytes()
+            Z = np.round((B[np.ix_(r - 1, c - 1)] + B[np.ix_(r, c - 1)] + B[np.ix_(r - 1, c)] + B[np.ix_(r, c)]) / 4 * 100).astype(int); D = np.diff(np.diff(np.pad(Z, ((1, 0), (1, 0))), axis=0), axis=1).astype('<i2').tobytes()
             open(f'{cel}/r/{i}_{j}.bin', 'wb').write(gzip.compress(D[::2] + D[1::2], 9, mtime=0)); LR.append(f'{i}_{j}')
-    del B; print('kafli rzeźby', len(LR), flush=True)
+    return LR
+
+
+def teren(ark, obr):
+    """NMT co 1 m bez dziur, wygładzony obrys i maska obrysu co 10 m."""
+    O = np.load(obr); x = np.r_[O[-3:], O, O[:3]]; t = np.arange(len(x)); tt = np.arange(3, 3 + len(O), 1 / 8); O = np.c_[[nd.gaussian_filter1d(np.interp(tt, t, x[:, c]), 6, mode='wrap') for c in (0, 1)]].T
+    im, d, px = maska(KR); d.polygon(px(O), fill=255); wobr = np.asarray(im) > 0
+    A = pole(ark, 'nmt'); im, d, px = maska(1); d.polygon(px(O), fill=255); wew = np.asarray(im) > 0; luki = np.mean(~np.isfinite(A[wew])); print('NMT: luki w obrysie %.3f%%' % (100 * luki), flush=True)
+    if luki > .002: sys.exit('Brakuje arkuszy terenu w obrysie. Nie robię mapy, bo w dziurach wyszłyby zmyślone paski.')
+    m = nd.zoom(A[::4, ::4], 1, order=0); q = nd.distance_transform_edt(~np.isfinite(m), return_distances=False, return_indices=True); m = m[tuple(q)]; return np.where(np.isfinite(A), A, np.repeat(np.repeat(m, 4, 0), 4, 1)[:WY, :SZ]), O, wobr
+
+
+def main():
+    if sys.argv[1] == '--rzezba': A, _, wobr = teren(sys.argv[2], sys.argv[3]); return print('kafli rzeźby', len(rzezba(A, wobr, sys.argv[4])))
+    ark, obr, bdl, bdot, miejsca, cel = sys.argv[1:]; M = json.load(open(miejsca, encoding='utf-8'))
+    A, O, wobr = teren(ark, obr)
+    # wysokości co 10 m
+    G = nd.gaussian_filter(A, 2.5); nx, nz = SZ // KR + 1, WY // KR + 1; yy, xx = np.meshgrid(np.minimum(np.arange(nz) * KR, WY - 1), np.minimum(np.arange(nx) * KR, SZ - 1), indexing='ij'); W = np.round(G[yy, xx] * 100).astype(np.int64)
+    dl = nd.binary_dilation(np.pad(wobr, ((0, 1), (0, 1)), mode='edge'), iterations=4); W[~dl] = 0; dd = np.diff(np.c_[np.zeros((nz, 1), np.int64), W], axis=1); dd[1:, 0] = np.diff(W[:, 0]); open(f'{cel}/przeglad.bin', 'wb').write(gzip.compress(dd.astype('<i2').tobytes(), 9, mtime=0)); del G
+    LR = rzezba(A, wobr, cel); print('kafli rzeźby', len(LR), flush=True)
     # woda, budynki, linie wysokiego napięcia
     im, d, px = maska(1); [d.polygon(px(r), fill=255 if k == 0 else 0) for P, _ in warstwa(bdot, 'PTWP_A') for k, r in enumerate(P)]; woda = np.asarray(im)
     BU = [(P[0], r) for P, r in warstwa(bdot, 'BUBD_A', 'FUNOGBUD')]; im, d, px = maska(1); [d.polygon(px(P), fill=255, outline=255) for P, _ in BU]
@@ -106,7 +115,7 @@ def main():
     foto('mapa-zdjecie', E0, N1, SZ, WY, PM); foto('blisko-zdjecie', WE[0], WE[1] + WE[3], WE[2], WE[3], 1.5)
     # kolory drzew w kaflach lidar.py z tego samego zdjęcia, żeby z bliska i z daleka las był taki sam
     for p in glob.glob(f'{cel}/*_*.bin'):
-        i, j = map(int, os.path.basename(p)[:-4].split('_')); b = gzip.decompress(open(p, 'rb').read()); o = 12 + 2 * L.N * L.N + 256; D = np.frombuffer(b[o:], np.dtype([('x', '<u2'), ('y', '<u2'), ('h', 'u1'), ('r', 'u1'), ('c', 'u1', 3)])).copy()
+        i, j = map(int, os.path.basename(p)[:-4].split('_')); _, o, b = L.czytaj_kafel(p); o += 256; D = np.frombuffer(b[o:], np.dtype([('x', '<u2'), ('y', '<u2'), ('h', 'u1'), ('r', 'u1'), ('c', 'u1', 3)])).copy()
         x, y = ((i * 64 + D['x'] / 100 - E0) / PZ).astype(int), ((N1 - (j + 1) * 64 + D['y'] / 100) / PZ).astype(int); D['c'] = F[y, x]; open(p, 'wb').write(gzip.compress(b[:o] + D.tobytes(), 9, mtime=0))
     # drzewostany z BDL
     T = Transformer.from_crs(4326, 2180, always_xy=True); im = Image.new('I', (SZ // KG, WY // KG)); d = ImageDraw.Draw(im); px = lambda P: [((x - E0) / KG, (N1 - y) / KG) for x, y in P]; LS = []; rok = 0
@@ -159,9 +168,9 @@ def main():
         e, n = P[0][0] if P else (0, 0)
         if E0 < e < E1 and N0 < n < N1 and wew[int(N1 - n), int(e - E0)]: Nz.setdefault(r['NAZWA'], [r['NAZWA'], round(e), round(n), r['RODZAJ'], r['LMIESZKANC'] or 0])
     # profil singla co 5 m; z kafli 0,5 m, a gdzie ich brak z NMT
-    kaf = {tuple(map(int, os.path.basename(p)[:-4].split('_'))): kafel(p) for p in glob.glob(f'{cel}/*_*.bin')}; roz = [np.median(H.reshape(64, 2, 64, 2).mean((1, 3)) - A[int(N1 - (j + 1) * 64):int(N1 - j * 64), i * 64 - E0:i * 64 - E0 + 64]) for (i, j), H in kaf.items()]; print('różnica kafli i NMT: mediana %.3f m, najw. %.3f' % (np.median(roz), np.max(np.abs(roz))))
+    kaf = {tuple(map(int, os.path.basename(p)[:-4].split('_'))): kafel(p) for p in glob.glob(f'{cel}/*_*.bin')}; roz = [np.median(H.reshape(64, len(H) // 64, 64, len(H) // 64).mean((1, 3)) - A[int(N1 - (j + 1) * 64):int(N1 - j * 64), i * 64 - E0:i * 64 - E0 + 64]) for (i, j), H in kaf.items()]; print('różnica kafli i NMT: mediana %.3f m, najw. %.3f' % (np.median(roz), np.max(np.abs(roz))))
     def wys(e, n):
-        k = (math.floor(e / 64), math.floor(n / 64)); return kaf[k][min(127, int(((k[1] + 1) * 64 - n) * 2)), min(127, int((e - k[0] * 64) * 2))] if k in kaf else A[int(N1 - n), int(e - E0)]
+        k = (math.floor(e / 64), math.floor(n / 64)); H = kaf.get(k); q = len(H) if H is not None else 0; return H[min(q - 1, int(((k[1] + 1) * 64 - n) * q / 64)), min(q - 1, int((e - k[0] * 64) * q / 64))] if q else A[int(N1 - n), int(e - E0)]
     prof = []
     for s in M['single']:
         P = np.array([L.puwg(*q) for q in s['wsp']]); d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; x = np.arange(0, d[-1] + .01, 5); e, n = np.interp(x, d, P[:, 0]), np.interp(x, d, P[:, 1])

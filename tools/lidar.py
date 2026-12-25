@@ -86,6 +86,13 @@ def podszyt(V, G, e0, n0, nx, ny):
     k = cKDTree(np.c_[i, j]); gr = k.query_ball_point(np.c_[ii, jj], 1.5 / KROK); return np.array([(e0 + (a + .5) * KROK, n0 - (b + .5) * KROK, np.percentile(h[q], 92) + .3, .7 + .1 * np.percentile(h[q], 92)) for a, b, q in zip(ii, jj, gr)])
 
 
+def czytaj_kafel(plik):
+    """Kafel z dysku, w zapisie LS1 (0,5 m, stąd) albo LS2 (0,25 m, z rzezba25.py). Zwraca wysokości i pozycję, od której zaczynają się gęstość i drzewa, oraz surowe bajty."""
+    b = gzip.decompress(open(plik, 'rb').read()); baza = struct.unpack('<i', b[4:8])[0]
+    if b[2:3] == b'1': d = np.frombuffer(b[12:12 + 2 * 128 * 128], '<i2').reshape(128, 128).astype(np.int64).copy(); d[:, 0] = np.cumsum(d[:, 0]); return (np.cumsum(d, 1) + baza) / 100, 12 + 2 * 128 * 128, b
+    m = 256 * 256; q = np.frombuffer(b[12:12 + 2 * m], 'u1').reshape(2, m).T.copy().view('<i2').reshape(256, 256).astype(np.int64); return baza + np.cumsum(np.cumsum(q, 0), 1) / 400, 12 + 2 * m, b
+
+
 def potrzebne(M):
     """Kafle (i, j) = floor(E/64), floor(N/64), których dotyka pas wokół singli albo Bike Park."""
     K = set(); f = lambda e, n: (math.floor(e / KAFEL), math.floor(n / KAFEL))
@@ -125,9 +132,10 @@ def zdjecie(e0, n0, bok, px, warstwa='HighResolution'):
     print('  brak zdjęcia', e0, n0, blad); return None
 
 
-def main(laz, miejsca, cel):
+def main(laz, miejsca, cel, nowe=None):
+    """nowe: plik JSON z listą kafli [[i, j], ...] do dołożenia; bez niego robi od zera wszystkie kafle przy singlach."""
     import laspy
-    M = json.load(open(miejsca, encoding='utf-8')); K = potrzebne(M); os.makedirs(cel, exist_ok=True); BL = 320
+    M = json.load(open(miejsca, encoding='utf-8')); K = {tuple(k) for k in json.load(open(nowe))} if nowe else potrzebne(M); os.makedirs(cel, exist_ok=True); BL = 320
     e = np.array([k[0] for k in K]) * KAFEL; n = np.array([k[1] for k in K]) * KAFEL; mar = 22
     # maska kafli z zapasem, żeby nie trzymać w pamięci całego lasu
     i0, j0 = min(k[0] for k in K) - 1, min(k[1] for k in K) - 1; ma = np.zeros((max(k[1] for k in K) - j0 + 2, max(k[0] for k in K) - i0 + 2), bool)
@@ -181,8 +189,9 @@ def main(laz, miejsca, cel):
     D = np.concatenate([d for _, d in bl]); wal = {}
     for r in sorted({r for r, _ in bl}):
         q = np.concatenate([d for s, d in bl if s == r]); wal[r] = {'punktow': len(q), 'rmse_cm': round(100 * float(np.sqrt((q ** 2).mean())), 1), 'mediana_cm': round(100 * float(np.median(abs(q))), 1), 'p95_cm': round(100 * float(np.percentile(abs(q), 95)), 1)}
+    if nowe: I = json.load(open(f'{cel}/index.json')); I['kafle'].update(idx); I['drzew'] += dr; json.dump(I, open(f'{cel}/index.json', 'w'), separators=(',', ':')); print('dołożone', len(idx), wal); return
     json.dump({'krok': KROK, 'kafel': KAFEL, 'drzew': dr, 'walidacja': wal, 'kafle': idx}, open(f'{cel}/index.json', 'w'), separators=(',', ':'))
     print(len(idx), 'kafli', dr, 'drzew', wal, sum(os.path.getsize(f'{cel}/{f}') for f in os.listdir(cel)) / 1e6, 'MB')
 
 
-if __name__ == '__main__': main(*sys.argv[1:4])
+if __name__ == '__main__': main(*sys.argv[1:5])

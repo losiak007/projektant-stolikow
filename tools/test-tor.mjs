@@ -145,4 +145,17 @@ const pr = dl => ({ typ: "prosta", dl });
   ok("wycinek lasu: bez uskoków na stykach", skok < 1.5, `najw. ${skok.toFixed(2)} m na 0,5 m`);
   let poza = false; try { await wycinek(190000, 634829); } catch { poza = true; } ok("wycinek poza mapą odmawia", poza); globalThis.fetch = stary;
 }
+{ // ocena przebiegu, podpowiedź trasy, otwartość terenu i GPX
+  const B = await import("../public/tor/przebieg.js"), { otwartosc } = await import("../public/tor/las.js"), { zPuwg } = await import("../public/tor/teren.js");
+  const os = p => { let s = 0; const O = []; for (let i = 1; i < p.length; i++) { const l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); for (let t = i > 1 ? 1 : 0; t <= Math.ceil(l); t++) { const f = t / Math.ceil(l); O.push({ x: p[i - 1][0] + (p[i][0] - p[i - 1][0]) * f, z: p[i - 1][1] + (p[i][1] - p[i - 1][1]) * f, s: s + l * f }); } s += l; } return O; };
+  const stok = x => -0.2 * x, h = (x, z) => stok(x), wDol = B.ocen(os([[0, 0], [200, 0]]), h), skos = B.ocen(os([[0, 0], [60, 200]]), h), poziom = B.ocen(os([[0, 0], [0, 200]]), h);
+  ok("ocena: w dół stoku 20%", bl(wDol.sred, .2, .003) && wDol.stromo > 180, `śr. ${(wDol.sred * 100).toFixed(1)}%, za stromo ${wDol.stromo.toFixed(0)} m`);
+  ok("ocena: trawers w porządku", !skos.miejsca.length && !poziom.miejsca.length && skos.maks < .08, `maks. ${(skos.maks * 100).toFixed(1)}%`);
+  const pol = B.ocen(os([[0, 0], [150, 100]]), x => -0.14 * x); ok("ocena: zasada połowy stoku", pol.wdol > 100 && !pol.stromo, `${pol.wdol.toFixed(0)} m prosto w dół`);
+  const st = B.ocen(os([[0, 0], [0, 200]]), h, (x, z) => Math.abs(z - 100) < 3 ? 50000 : 0); ok("ocena: przecina spływ", st.strugi === 1 && st.miejsca.length === 1);
+  const t = B.ocen(os(B.podpowiedz({ x: 0, z: 0 }, { x: 150, z: 60 }, { h })), h); ok("podpowiedź: łagodniej niż na wprost", t.maks < .15 && t.stromo === 0 && t.dl > 200, `${t.dl.toFixed(0)} m, maks. ${(t.maks * 100).toFixed(0)}%`);
+  const g = zPuwg(doPuwg(53.5, 14.5).E, doPuwg(53.5, 14.5).N); ok("PUWG tam i z powrotem", bl(g.lat, 53.5, 1e-8) && bl(g.lon, 14.5, 1e-8)); ok("GPX: znaki specjalne", B.gpx("A<B&C", [[53.5, 14.5, 80]]).includes("A&lt;B&amp;C"));
+  const w = 65, H = new Float32Array(w * w), O = f => { for (let i = 0; i < H.length; i++) H[i] = f(i % w - 32, (i / w | 0) - 32); const r = otwartosc(H, w, 12, 41, 1, 1); return [r[2 * (20 * 41 + 20)], r[2 * (20 * 41 + 20) + 1]]; };
+  const ro = O((x, z) => .3 * z - .3 * Math.exp(-x * x / 2)), gr = O((x, z) => .3 * z + .3 * Math.exp(-x * x / 2)), pl = O((x, z) => .3 * z + .1 * x); ok("otwartość: rynna ciemna, grzbiet jasny, równy stok zero", ro[0] < -.03 && gr[0] > .03 && bl(pl[0], 0, 1e-6) && bl(pl[1], 0, 1e-6), `${ro[0].toFixed(3)} / ${gr[0].toFixed(3)}`);
+}
 console.log(zle ? `\n${zle} BŁĘDÓW` : "\nWszystko przechodzi"); process.exit(zle ? 1 : 0);

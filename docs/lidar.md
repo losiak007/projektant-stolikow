@@ -5,23 +5,33 @@ Strona `public/tor/las.html` (kod: `mapa.js`, dostęp do danych: `las.js`). Obsz
 ## Trzy poziomy terenu
 | Poziom | Siatka | Skąd | Gdzie |
 |---|---|---|---|
-| dokładny | 0,5 m | chmura punktów LIDAR 2022 (GUGiK), `tools/lidar.py` | pas przy singlach i Bike Park, 474 kafle po 64 m |
-| średni | 2 m | NMT 1 m z nalotu 2022, luki z 2019 | cały obszar, 481 kafli po 512 m |
+| dokładny | 0,25 m (siatka 0,5 m, cieniowanie 0,25 m) | chmura punktów LIDAR 2022 (GUGiK), `tools/lidar.py`, potem `tools/rzezba25.py` | pas przy singlach i Bike Park, kafle po 64 m |
+| średni | 1 m (siatka 2 m, cieniowanie 1 m) | NMT 1 m z nalotu 2022, luki z 2019 | cały obszar, 481 kafli po 512 m |
 | ogólny | 10 m | jak wyżej | cały obszar, `przeglad.bin` |
 
 ## Zmierzona dokładność
-- Kafle 0,5 m, sprawdzian na punktach odłożonych przed liczeniem: błąd średniokwadratowy 2,8 cm, 95% punktów do 5,6 cm.
-- NMT 1 m względem tych kafli: 2022 5,5 cm, 2019 6,4 cm.
+- Kafle 0,25 m, sprawdzian na co dziesiątym punkcie odłożonym przed liczeniem: błąd średniokwadratowy 2,4 cm, 95% punktów do 4,7 cm.
+- Te same punkty, stara i nowa metoda (48 833 punkty z arkusza koło Garbatej i Celestynki): wszędzie 2,8 → 2,2 cm, na ostrych formach (10% najostrzejszych) 4,4 → 2,9 cm.
+- Sprawdzone i odrzucone: dołożenie nalotu 2019 do 2022 pogarsza wynik (2,1 → 2,7 cm), drugi przebieg z odrzucaniem punktów odstających nic nie zmienia, gęstsza siatka niż 0,25 m też nie.
+- NMT 1 m względem dawnych kafli 0,5 m: 2022 5,5 cm, 2019 6,4 cm.
 - To zgodność z samą chmurą punktów. Błąd całego nalotu względem terenu trzeba sprawdzić w lesie łatą.
 - Nalot z września 2024 ma liście i w Bike Parku tylko 2–3 punkty gruntu na m², dlatego grunt bierzemy z marca 2022. Co usypano później, tego nie widać.
 - Pień może stać 1–2 m od czubka korony. Na mapie drzewo wypadające na ścieżce jest odsunięte na jej skraj; projektant dostaje pozycje nieprzesunięte.
 - Single to ślady GPS (kilka metrów), trasy Bike Parku mogą być przesunięte o kilkanaście.
 
+## Jak rysujemy, żeby było widać formy
+- „Wyostrzenie form": otwartość dodatnia minus ujemna w 8 kierunkach, dwie skale (1–3 m i 5–12 m). Grzbiet jaśnieje, rynna ciemnieje niezależnie od strony światła. Liczone w tle (`robot.js`).
+- „Nachylenie stoków": spadek terenu z promieniem 3 m, progi 4, 10, 30 i 50%.
+- „Woda po ulewie": powierzchnia zlewni co 2 m, `tools/woda.py`. Nie wie o przepustach i wsiąkaniu.
+- „Ścieżki i drogi leśne": OpenStreetMap (ODbL), `tools/sciezki.py`. W pliku publicznym są same linie, bez nazw singli.
+
 ## Pozostałe źródła
-Ortofotomapa i budynki (BDOT10k): GUGiK. Drzewostany: Bank Danych o Lasach, publiczne API.
+Ortofotomapa i budynki (BDOT10k): GUGiK. Drzewostany: Bank Danych o Lasach, publiczne API. Ścieżki: © autorzy OpenStreetMap.
 
 ## Przebudowa danych
 `python tools/las-mapa.py katalog_arkuszy obrys.npy bdl.json katalog_bdot public/tor/dane/miejsca.json public/tor/dane/las` (ok. 3 min).
+Po niej zawsze `tools/woda.py`, bo tamta nadpisuje `przeglad.json`. Sama rzeźba 1 m: `python tools/las-mapa.py --rzezba katalog_arkuszy obrys.npy public/tor/dane/las`.
+Nowe miejsce z dokładnym terenem: `tools/lidar.py katalog_z_laz public/tor/dane/miejsca.json public/tor/dane/las nowe.json` (lista kafli `[[i, j], …]`), potem `tools/rzezba25.py katalog_z_laz public/tor/dane/las` (przelicza tylko nieprzeliczone).
 Skrypt odmawia pracy, gdy w obrysie brakuje więcej niż 0,2% wysokości. Arkusze NMT i LAZ (ok. 5 GB) nie są w repo.
 
 ## Projektant

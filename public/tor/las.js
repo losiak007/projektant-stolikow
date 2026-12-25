@@ -1,6 +1,6 @@
 // Rzeźba terenu i drzewa z surowej chmury LIDAR: kafle 64 × 64 m w dane/las/, zrobione przez tools/lidar.py.
 // Współrzędne państwowe PUWG 1992: E = wschód, N = północ. Wysokości bezwzględne [m].
-const KAT = new URL("dane/las/", import.meta.url), KAFEL = 64, OCZ = 128, KROK = 0.5;
+const KAT = new URL("dane/las/", import.meta.url), KAFEL = 64, OCZ = 256, KROK = 0.25;
 export { KAFEL };
 let idx = null;
 export async function rozpakuj(plik) {
@@ -11,9 +11,10 @@ export const json = async plik => { const o = await fetch(new URL(plik, KAT)); i
 export const adresLasu = plik => new URL(plik, KAT).href;
 export async function indeks() { return idx ??= await json("index.json").catch(() => ({ kafle: {} })); }
 export function czytajKafel(buf, i, j) {
-  const d = new DataView(buf); if (d.getUint8(0) !== 76 || d.getUint8(1) !== 83) throw new Error("Plik terenu jest uszkodzony.");
-  const rok = 2000 + d.getUint8(3), baza = d.getInt32(4, true), n = d.getUint16(8, true), R = new Int16Array(buf, 12, OCZ * OCZ), H = new Float32Array(OCZ * OCZ);
-  let w = 0; for (let r = 0; r < OCZ; r++) { w += R[r * OCZ]; let v = w; H[r * OCZ] = (baza + v) / 100; for (let c = 1; c < OCZ; c++) { v += R[r * OCZ + c]; H[r * OCZ + c] = (baza + v) / 100; } }
+  const d = new DataView(buf); if (d.getUint8(0) !== 76 || d.getUint8(1) !== 83 || d.getUint8(2) !== 50) throw new Error("Plik terenu jest uszkodzony.");
+  const rok = 2000 + d.getUint8(3), baza = d.getInt32(4, true), n = d.getUint16(8, true), R = new Uint8Array(buf, 12, 2 * OCZ * OCZ), H = new Float32Array(OCZ * OCZ);
+  const S = new Int32Array(OCZ), M = OCZ * OCZ;                          // drugie różnice co 2,5 mm: najpierw młodsze bajty, potem starsze
+  for (let r = 0, q = 0; r < OCZ; r++) for (let c = 0, v = 0; c < OCZ; c++, q++) { v += (R[q] | R[q + M] << 8) << 16 >> 16; S[c] += v; H[q] = baza + S[c] / 400; }
   const p0 = 12 + 2 * OCZ * OCZ, gest = new Uint8Array(buf, p0, 256), drz = [], E0 = i * KAFEL, N1 = (j + 1) * KAFEL;
   for (let k = 0, p = p0 + 256; k < n; k++, p += 9) drz.push({ E: E0 + d.getUint16(p, true) / 100, N: N1 - d.getUint16(p + 2, true) / 100, h: d.getUint8(p + 4) / 5, r: d.getUint8(p + 5) / 20, c: [d.getUint8(p + 6), d.getUint8(p + 7), d.getUint8(p + 8)] });
   return { i, j, rok, H, gest, drz };
@@ -27,7 +28,8 @@ export async function wczytajKafel(k) {
   wToku.set(k, o); try { return await o; } finally { wToku.delete(k); }
 }
 // wysokość w dowolnym punkcie z wczytanych kafli (dwuliniowo, też na szwach); NaN = nie ma danych
-const oczko = (a, b) => { const i = Math.floor(a / OCZ), j = Math.floor(b / OCZ), k = kafle.get(`${i}_${j}`); return k ? k.H[(OCZ - 1 - (b - j * OCZ)) * OCZ + a - i * OCZ] : NaN; };
+let oI = NaN, oJ = NaN, oK = null, oN = -1;                               // ostatni kafel pod ręką, bo pytania idą zwykle obok siebie
+const oczko = (a, b) => { const i = Math.floor(a / OCZ), j = Math.floor(b / OCZ); if (i !== oI || j !== oJ || oN !== kafle.size) { oI = i; oJ = j; oN = kafle.size; oK = kafle.get(`${i}_${j}`); } return oK ? oK.H[(OCZ - 1 - (b - j * OCZ)) * OCZ + a - i * OCZ] : NaN; };
 export function wysokosc(E, N) {
   const u = E / KROK - 0.5, v = N / KROK - 0.5, a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b;
   return (oczko(a, b) * (1 - f) + oczko(a + 1, b) * f) * (1 - g) + (oczko(a, b + 1) * (1 - f) + oczko(a + 1, b + 1) * f) * g;
@@ -35,13 +37,21 @@ export function wysokosc(E, N) {
 // ile razy laser dotknął ziemi na m² (oczka 4 m); 0 = brak danych
 export function gestosc(E, N) { const k = kafle.get(klucz(E, N)); return k ? k.gest[(15 - Math.floor((N - k.j * KAFEL) / 4)) * 16 + Math.floor((E - k.i * KAFEL) / 4)] / 10 : 0; }
 
-/* ---------- rzeźba całego obszaru: kafle 512 m, wysokość co 2 m ---------- */
-const RZ = new Map(), rzTok = new Map(), RK = 512, RS = 2, RN = RK / RS + 3; let rzL = null;
+/* ---------- rzeźba całego obszaru: kafle 512 m, wysokość co 1 m ---------- */
+const RZ = new Map(), rzTok = new Map(), RK = 512, RS = 1, RN = RK / RS + 3; let rzL = null;
 export const rzezbaZ = k => RZ.get(k);
 export async function wczytajRzezbe(k) {
   if (RZ.has(k)) return RZ.get(k); rzL ??= new Set((await przeglad()).rzezba.lista); if (!rzL.has(k)) return null; if (rzTok.has(k)) return rzTok.get(k);
-  const o = rozpakuj(`r/${k}.bin`).then(b => { const B = new Uint8Array(b), n = RN * RN, H = new Float32Array(n), g = new Int32Array(RN); for (let r = 0, q = 0; r < RN; r++) { let w = 0; for (let c = 0; c < RN; c++, q++) { w += (B[q] | B[q + n] << 8) << 16 >> 16; g[c] += w; H[q] = g[c] / 50; } } RZ.set(k, H); return H; });
+  const o = rozpakuj(`r/${k}.bin`).then(b => { const B = new Uint8Array(b), n = RN * RN, H = new Float32Array(n), g = new Int32Array(RN); for (let r = 0, q = 0; r < RN; r++) { let w = 0; for (let c = 0; c < RN; c++, q++) { w += (B[q] | B[q + n] << 8) << 16 >> 16; g[c] += w; H[q] = g[c] / 100; } } RZ.set(k, H); return H; });
   rzTok.set(k, o); try { return await o; } finally { rzTok.delete(k); }
+}
+// Otwartość terenu w 8 kierunkach: + grzbiet, − rynna. Równy stok daje zero, więc widać formy, a nie pochylenie.
+// H: siatka w×w co kr m z zapasem pz oczek; wynik n×n co `co` oczek, w dwóch skalach: drobne (koleiny, ścieżki) i większe (rynny, wąwozy)
+export function otwartosc(H, w, pz, n, co, kr) {
+  const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], O = new Float32Array(n * n * 2), skala = [[1, 2, 3], [5, 8, 12]].map(L => [...new Set(L.map(m => Math.max(1, Math.round(m / kr))))].filter(m => m <= pz)), at = t => t / (1 + 0.28 * t * t);
+  const K = skala.map(S => D.map(([a, b]) => S.map(m => { const l = a && b ? Math.max(1, Math.round(m * 0.707)) : m; return [(b * w + a) * l, 1 / (l * kr * (a && b ? Math.SQRT2 : 1))]; })));
+  for (let r = 0, q = 0; r < n; r++) for (let c = 0; c < n; c++, q++) { const p = (r * co + pz) * w + c * co + pz, h = H[p]; for (let s = 0; s < 2; s++) { let sum = 0; for (const L of K[s]) { let mx = -9, mn = 9; for (let i = 0; i < L.length; i++) { const t = (H[p + L[i][0]] - h) * L[i][1]; if (t > mx) mx = t; if (t < mn) mn = t; } sum += at(mx) + at(mn); } O[2 * q + s] = -sum / 16; } }
+  return O;
 }
 export function wysokoscRzezby(E, N) {
   const i = Math.floor(E / RK), j = Math.floor(N / RK), H = RZ.get(`${i}_${j}`); if (!H) return NaN;
@@ -71,22 +81,36 @@ export async function budynki(P) {
   for (let i = 0; i < n; i++) { const e = P.E0 + X[i] / 10, nn = N0 + Y[i] / 10, p = [[e, nn]]; for (let k = 1; k < nv[i]; k++, q++) p.push([e + dx[q] / 10, nn + dy[q] / 10]); W.push({ p, ok: ok[i] / 4, ka: ka[i] / 4, c: [(c[i] >> 11) * 8 + 4, (c[i] >> 5 & 63) * 4 + 2, (c[i] & 31) * 8 + 4] }); }
   return W;
 }
+// powierzchnia zlewni [m²] w oczkach 2 m wokół singli (tools/woda.py)
+let wd = null;
+export const woda = () => wd ??= (async () => {
+  const P = await przeglad(), [E0, N1, bx, bz, k] = P.woda, o = await fetch(adresLasu("woda.webp")); if (!o.ok) throw new Error("Nie wczytała się mapa spływu."); const b = await createImageBitmap(await o.blob(), { colorSpaceConversion: "none" }), w = bx / k, h = bz / k, c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, w, h).data, V = new Uint8Array(w * h); for (let q = 0; q < V.length; q++) V[q] = d[4 * q]; c.width = c.height = 1; b.close();
+  return { V, w, h, pole: [E0, N1, bx, bz], m2: (E, N) => { const i = Math.floor((E - E0) / k), j = Math.floor((N1 - N) / k), v = i < 0 || j < 0 || i >= w || j >= h ? 0 : V[j * w + i]; return v ? 10 ** (v / 45 + 0.5) : 0; } };
+})();
 export const wLesie = async (E, N) => Object.hasOwn((await indeks()).kafle, klucz(E, N));
 
 /* ---------- wycinek dla projektanta ---------- */
 let cale = null;
 // Prostokąt o środku w (E, N). Gdzie nie ma kafli 0,5 m, wchodzi rzeźba co 2 m, drzewa z mapy całości i gęstość 0.
+// wysokości kafla z zapasem pz oczek dookoła, prosto z sąsiednich kafli; gdzie ich brak, pyta funkcję zapas(E, N)
+export function kafelZZapasem(k, pz, zapas) {
+  const w = OCZ + 2 * pz, B = new Float32Array(w * w), a0 = k.i * OCZ - pz, b0 = (k.j + 1) * OCZ - 1 + pz, S = {}; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) S[`${a}_${b}`] = kafle.get(`${k.i + a}_${k.j - b}`)?.H;
+  for (let r = 0, q = 0; r < w; r++) { const y = r - pz, b = y < 0 ? -1 : y >= OCZ ? 1 : 0; for (let c = 0; c < w; c++, q++) { const x = c - pz, a = x < 0 ? -1 : x >= OCZ ? 1 : 0, T = S[`${a}_${b}`]; B[q] = T ? T[(y - b * OCZ) * OCZ + x - a * OCZ] : (r | c) & 3 ? NaN : zapas((a0 + c + 0.5) * KROK, (b0 - r + 0.5) * KROK); } }
+  for (let r = 0, q = 0; r < w; r++) for (let c = 0; c < w; c++, q++) if (B[q] !== B[q]) { const v = B[(r & ~3) * w + (c & ~3)]; B[q] = v === v ? v : B[q - 1] === B[q - 1] ? B[q - 1] : B[q - w]; }
+  return B;
+}
+const WK = 0.5;                                                          // projektant dostaje teren co 0,5 m
 export async function wycinek(E, N, bokX = 160, bokZ = 160) {
-  const E0 = Math.floor(E) + 0.25, N0 = Math.floor(N) + 0.25, nx = Math.round(bokX / KROK) + 1, nz = Math.round(bokZ / KROK) + 1, px = (nx - 1) * KROK / 2, pz = (nz - 1) * KROK / 2, L = [];
+  const E0 = Math.floor(E) + 0.25, N0 = Math.floor(N) + 0.25, nx = Math.round(bokX / WK) + 1, nz = Math.round(bokZ / WK) + 1, px = (nx - 1) * WK / 2, pz = (nz - 1) * WK / 2, L = [];
   for (let i = Math.floor((E0 - px - 1) / KAFEL); i <= Math.floor((E0 + px + 1) / KAFEL); i++) for (let j = Math.floor((N0 - pz - 1) / KAFEL); j <= Math.floor((N0 + pz + 1) / KAFEL); j++) L.push(`${i}_${j}`);
   const K = (await Promise.all(L.map(wczytajKafel))).filter(Boolean), P = await przeglad(), zE = [E0 - px, E0, E0 + px], zN = [N0 - pz, N0, N0 + pz];
   if (E0 - px < P.E0 || E0 + px > P.E0 + P.bokX || N0 + pz > P.N1 || N0 - pz < P.N1 - P.bokZ) throw new Error("To miejsce jest poza mapą lasu.");
   await Promise.all([...new Set(zE.flatMap(e => zN.map(n => `${Math.floor(e / RK)}_${Math.floor(n / RK)}`)))].map(wczytajRzezbe));
-  const zgr = (e, n) => { const r = wysokoscRzezby(e, n); return r === r ? r : P.h(e, n); }, H = new Float32Array(nx * nz), a0 = Math.round((E0 - px) / KROK - 0.5), b0 = Math.round((N0 + pz) / KROK - 0.5);
-  for (let r = 0; r < nz; r++) for (let c = 0; c < nx; c++) { const v = oczko(a0 + c, b0 - r); H[r * nx + c] = v === v ? v : zgr(E0 - px + c * KROK, N0 + pz - r * KROK); }
+  const zgr = (e, n) => { const r = wysokoscRzezby(e, n); return r === r ? r : P.h(e, n); }, H = new Float32Array(nx * nz);
+  for (let r = 0; r < nz; r++) for (let c = 0; c < nx; c++) { const e = E0 - px + c * WK, n = N0 + pz - r * WK, v = wysokosc(e, n); H[r * nx + c] = v === v ? v : zgr(e, n); }
   const npm = H[((nz - 1) / 2 | 0) * nx + ((nx - 1) / 2 | 0)]; for (let q = 0; q < H.length; q++) H[q] -= npm;
   let D2 = K.flatMap(k => k.drz);
   if (K.length < L.length) { const I = await indeks(), brak = new Set(L.filter(k => !Object.hasOwn(I.kafle, k))); for (const c of await (cale ??= drzewaCale(P))) if (c.E0 < E0 + px && c.E0 + P.porcja > E0 - px && c.N1 > N0 - pz && c.N1 - P.porcja < N0 + pz) for (let i = 0; i < c.ile; i++) { const d = c.daj(i); if (brak.has(klucz(d.E, d.N))) D2.push(d); } }
   const drzewa = D2.map(d => ({ x: d.E - E0, z: N0 - d.N, h: d.h, r: d.r, c: d.c })).filter(d => Math.abs(d.x) < px && Math.abs(d.z) < pz);
-  return { nx, nz, krok: KROK, E0, N0, npm, H, drzewa, dokladny: K.length === L.length, lata: [...new Set(K.map(k => k.rok))].sort(), gest: (x, z) => gestosc(E0 + x, N0 - z) };
+  return { nx, nz, krok: WK, E0, N0, npm, H, drzewa, dokladny: K.length === L.length, lata: [...new Set(K.map(k => k.rok))].sort(), gest: (x, z) => gestosc(E0 + x, N0 - z) };
 }
