@@ -37,35 +37,6 @@ export function ocen(O, h, woda = () => 0) {
   return { P, dl, wDol, wGore, sred: (wDol + wGore) / dl, maks: Math.max(...P.map(q => Math.abs(q.g))), miejsca: M, stromo: suma("stromo"), wdol: suma("wdol"), woda: suma("woda"), strugi: M.filter(m => m.typ === "struga").length, strefy };
 }
 
-/* ---------- podpowiedź: najtańsza droga po siatce, z kierunkiem jazdy, żeby nie łamała się w zygzak ---------- */
-const KIER = [[1, 0], [2, 1], [1, 1], [1, 2], [0, 1], [-1, 2], [-1, 1], [-2, 1], [-1, 0], [-2, -1], [-1, -1], [-1, -2], [0, -1], [1, -2], [1, -1], [2, -1]];
-export function podpowiedz(A, B, { h, woda = () => 0, wolno = () => true, drzewa = [], cel = 0.07 }) {
-  const od = Math.hypot(B.x - A.x, B.z - A.z); if (od < 12) throw new Error("Punkty są za blisko siebie."); if (od > 1500) throw new Error("Za daleko. Podpowiadam do 1,5 km naraz.");
-  const zap = Math.min(260, 90 + od * 0.45), kr = Math.max(4, Math.ceil(Math.sqrt((Math.abs(B.x - A.x) + 2 * zap) * (Math.abs(B.z - A.z) + 2 * zap) / 45000))), x0 = Math.min(A.x, B.x) - zap, z0 = Math.min(A.z, B.z) - zap, nx = Math.ceil((Math.abs(B.x - A.x) + 2 * zap) / kr) + 1, nz = Math.ceil((Math.abs(B.z - A.z) + 2 * zap) / kr) + 1, n = nx * nz;
-  const H = new Float32Array(n), Y = new Float32Array(n), S = new Float32Array(n), C = new Float32Array(n);
-  for (let j = 0, q = 0; j < nz; j++) for (let i = 0; i < nx; i++, q++) { const x = x0 + i * kr, z = z0 + j * kr; Y[q] = h(x, z); C[q] = wolno(x, z) ? 0 : 1e6; }
-  for (let j = 0, q = 0; j < nz; j++) for (let i = 0; i < nx; i++, q++) { const a = i ? q - 1 : q, b = i < nx - 1 ? q + 1 : q, c = j ? q - nx : q, d = j < nz - 1 ? q + nx : q; H[q] = (4 * Y[q] + Y[a] + Y[b] + Y[c] + Y[d]) / 8; }
-  for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; S[q] = Math.hypot(H[q + 1] - H[q - 1], H[q + nx] - H[q - nx]) / (2 * kr); const w = woda(x0 + i * kr, z0 + j * kr); C[q] += (w > PROG.struga ? 4 : w > PROG.zlewnia ? 1.2 : 0) + (S[q] < 0.02 ? 0.35 : 0); }
-  for (const d of drzewa) { const i = Math.round((d.x - x0) / kr), j = Math.round((d.z - z0) / kr); if (i >= 0 && j >= 0 && i < nx && j < nz && d.h > 8) C[j * nx + i] += 0.5; }
-  const ktory = p => Math.round((p.z - z0) / kr) * nx + Math.round((p.x - x0) / kr), a0 = ktory(A), b0 = ktory(B), bx = b0 % nx, bz = b0 / nx | 0, K = new Float32Array(n * 16).fill(Infinity), sk = new Int32Array(n * 16).fill(-1), zamk = new Uint8Array(n * 16);
-  if (C[a0] > 1e5 || C[b0] > 1e5) throw new Error("Jeden z punktów leży w wodzie albo poza mapą.");
-  const hp = [], hk = []; const wloz = (k, v) => { let i = hk.length; hk.push(k); hp.push(v); while (i) { const p = (i - 1) >> 1; if (hp[p] <= v) break; hp[i] = hp[p]; hk[i] = hk[p]; i = p; } hp[i] = v; hk[i] = k; };
-  const wez = () => { const k = hk[0], v = hp.pop(), kk = hk.pop(), m = hk.length; if (m) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= m) break; if (c + 1 < m && hp[c + 1] < hp[c]) c++; if (hp[c] >= v) break; hp[i] = hp[c]; hk[i] = hk[c]; i = c; } hp[i] = v; hk[i] = kk; } return k; };
-  const he = q => Math.max(Math.hypot((q % nx) - bx, (q / nx | 0) - bz) * kr, Math.abs(H[q] - H[b0]) / 0.16); for (let d = 0; d < 16; d++) { K[a0 * 16 + d] = 0; wloz(a0 * 16 + d, he(a0)); }
-  let kon = -1; const opada = H[a0] > H[b0];
-  while (hk.length) {
-    const k = wez(); if (zamk[k]) continue; zamk[k] = 1; const q = k >> 4, d0 = k & 15; if (q === b0) { kon = k; break; } const i = q % nx, j = q / nx | 0;
-    for (let dd = -3; dd <= 3; dd++) {
-      const d = (d0 + dd + 16) & 15, a = i + KIER[d][0], b = j + KIER[d][1]; if (a < 1 || b < 1 || a >= nx - 1 || b >= nz - 1) continue; const p = b * nx + a, kk = p * 16 + d; if (zamk[kk] || C[p] > 1e5) continue;
-      const L = Math.hypot(KIER[d][0], KIER[d][1]) * kr, g = (H[p] - H[q]) / L, G = Math.abs(g), st = (S[p] + S[q]) / 2; let m = 1 + (C[p] + C[q]) / 2;
-      if (G > cel) m += ((G - cel) / 0.03) ** 2 * 0.5; if (G > PROG.maks) m += 12 + (G - PROG.maks) * 150; if (st > 0.08 && G > 0.05 && G > st / 2) m += Math.min(4, (G - st / 2) / 0.03); if (opada ? g > 0.01 : g < -0.01) m += 0.6 + G * 6;
-      const kos = K[k] + L * m + dd * dd * 0.9; if (kos < K[kk]) { K[kk] = kos; sk[kk] = k; wloz(kk, kos + he(p)); }
-    }
-  }
-  if (kon < 0) throw new Error("Nie znalazłem przejścia między tymi punktami."); const R = []; for (let k = kon; k >= 0; k = sk[k]) R.push([x0 + ((k >> 4) % nx) * kr, z0 + ((k >> 4) / nx | 0) * kr]); R.reverse(); R[0] = [A.x, A.z]; R[R.length - 1] = [B.x, B.z];
-  for (let t = 0; t < 2; t++) for (let i = 1; i < R.length - 1; i++) R[i] = [(R[i - 1][0] + 2 * R[i][0] + R[i + 1][0]) / 4, (R[i - 1][1] + 2 * R[i][1] + R[i + 1][1]) / 4];
-  return uprosc(R, 1.1);
-}
 // mniej punktów do przeciągania (Douglas-Peucker), ale nie rzadziej niż co 40 m
 export function uprosc(R, tol) {
   const T = new Uint8Array(R.length); T[0] = T[R.length - 1] = 1; const st = [[0, R.length - 1]];

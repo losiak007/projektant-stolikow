@@ -21,8 +21,9 @@
   <div id="lista" class="ltras" data-g="trasy"></div>
   <details id="inne" data-g="trasy" hidden><summary>Inne trasy, nieoficjalne</summary><div id="inne-l" class="ltras"></div></details>
   <div class="rz" data-g="trasy" id="rz-tras"><button id="b-jedz" class="gl">Jedź rowerem</button><button id="b-lec">Przeleć</button></div>
-  <div class="rz" data-g="narz"><button id="b-spr">Sprawdź singiel</button><button id="b-now">Nowy przebieg</button></div>
-  <div class="rz" data-g="narz"><button id="b-gpx">Wczytaj ślady GPX</button><button id="b-por">Porównaj trasy</button></div><input type="file" id="gpx" accept=".gpx" multiple hidden>
+  <div class="rz" data-g="narz"><button id="b-spr">Sprawdź singiel</button><button id="b-pop">Popraw trasę</button></div>
+  <div class="rz" data-g="narz"><button id="b-now">Nowy przebieg</button><button id="b-por">Porównaj trasy</button></div>
+  <div class="rz" data-g="narz"><button id="b-gpx">Wczytaj ślady GPX</button></div><input type="file" id="gpx" accept=".gpx" multiple hidden>
   <div id="moje" data-g="trasy narz" hidden></div>
   <div class="war ub" data-g="warstwy">
     <label>Ubierz teren <output id="w-rozo"></output><input type="range" id="w-roz" min="0" max="5" step="1" value="0"></label>
@@ -51,7 +52,7 @@
   <button data-k="ArrowLeft" aria-label="W lewo">←</button><button data-k="ArrowRight" aria-label="W prawo">→</button><i></i>
   <button data-k="ArrowDown">Hamuj</button><button data-k=" ">Hop</button><button data-k="ArrowUp" class="gl">Pedałuj</button>
 </div>
-<div id="jazda" hidden><button id="j-opc" aria-expanded="false">Opcje</button><button id="j-kam">Kamera: zza pleców</button><button id="j-auto"></button><button id="j-drz"></button><button id="j-kon">Wróć na mapę</button></div>
+<div id="jazda" hidden><button id="j-opc" aria-expanded="false">Opcje</button><button id="j-kam">Kamera: zza pleców</button><button id="j-zam" hidden></button><button id="j-auto"></button><button id="j-lin"></button><button id="j-drz"></button><button id="j-kon">Wróć na mapę</button></div>
 <div id="profil"></div>
 <p id="kom" role="status" hidden></p>
 <div id="lad"><p>Wczytuję las…</p></div>

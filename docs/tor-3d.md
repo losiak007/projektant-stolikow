@@ -92,7 +92,12 @@ nie wystarcza do tyczenia: palik 0 oraz początki i końce elementów trzeba zni
 Mapa lasu z LIDAR-u i przejście do projektanta (`#tu=E,N`): [`lidar.md`](lidar.md).
 
 - `mapa.js` scena, warstwy, jazda; `las.js` dane i obliczenia terenu; `robot.js` obrazy rzeźby w tle; `liscie.js` rośliny rysowane z kodu; `rider.js` ludzik.
-- `przebieg.js` ocena trasy i podpowiedź przebiegu (progi z IMBA: do 15%, średnio poniżej 10%, zasada połowy stoku); `szkic.js` panele „Sprawdź singiel", „Nowy przebieg", „Porównaj trasy" i wczytywanie GPX.
+- `przebieg.js` ocena trasy (spadki, spływ wody, kolory); `szkic.js` panele „Sprawdź singiel", „Nowy przebieg", „Porównaj trasy" i wczytywanie GPX.
+- `rozped.js` fizyka przejazdu i szukanie linii: energia w metrach (e = v²/2g), opór toczenia 0,022, powietrze 0,0029 v², poniżej 11,5 km/h trzeba kręcić. Cztery style (`STYLE`): Enduro, Najwięcej w dół (sam szuka końca, wystarczy jeden punkt), XC flow, Równy trawers. Stromizna jest zaletą, nie wadą (Tomek, 26.12.2026). Szukanie idzie w tle przez `szukacz.js`.
+- `lepszy.js` „Popraw trasę": odcinek istniejącej trasy kontra cztery nowe linie. Obecną trasę mierzymy trzy razy (±3 m w bok), a zysk liczy się dopiero poza tym zakresem, bo drżenie GPS udaje stromizny.
+- Narysowany przebieg sam porównuje się z trasą, która ma początek i koniec w tych samych miejscach (suma odległości końców do 60 m).
+- Jazda: spadek pod rowerem i zapowiedź następnego miejsca (`spadekNa`, `zapowiedzi`), linia na ziemi w kolorach profilu, „Przesiądź się na obecną" w tym samym miejscu trasy.
+- `tools/szpice.py` usuwa fałszywe słupy z terenu (punkt z korony drzewa zapisany w skanie jako grunt). 27.12.2026 usunięte trzy, wysokie na 18–23 m: na Kumaku, na Wieleckim 2 i koło 206990, 637423. Puścić po każdym dołożeniu kafli.
 - Ślad dłuższy niż 6 km po lesie to cała jazda: trafia na wspólną warstwę „Moje jazdy" (im więcej jazd, tym ciemniejsza linia, `narysujJazdy`), nie na listę.
 - Wczytane ślady i szkice siedzą tylko w `localStorage` przeglądarki. Pliki do użytku własnego leżą w `prywatne/` (poza gitem).
 - „Inne trasy": 30 nieoficjalnych tras, publiczne decyzją Tomka z 25.12.2026. `tools/inne-trasy.py` robi z nich `dane/las/inne-trasy.json`: nazwa, długość i linia (ślad na skanie, dalej uśrednione przejazdy albo OpenStreetMap). Pojedynczych jazd, dat i czasów tam nie ma i nie dodajemy ich.
