@@ -1,8 +1,12 @@
-// Rzeźba terenu i drzewa z surowej chmury LIDAR: kafle 64 × 64 m w dane/las/, zrobione przez tools/lidar.py.
+// Rzeźba terenu i drzewa z surowej chmury LIDAR: kafle 64 × 64 m w dane/las/ i dane/bukowa/, zrobione przez tools/lidar.py.
 // Współrzędne państwowe PUWG 1992: E = wschód, N = północ. Wysokości bezwzględne [m].
-const KAT = new URL("dane/las/", import.meta.url), KAFEL = 64, OCZ = 256, KROK = 0.25;
+const KAFEL = 64, OCZ = 256, KROK = 0.25;
 export { KAFEL };
-let idx = null;
+// Dwa osobne tereny: las na północy (dane/las/) i Puszcza Bukowa (dane/bukowa/). Dzieli je linia N = 625 000.
+const terenZ = N => N < 625000 ? "bukowa" : "las", adres = t => new URL(`dane/${t}/`, import.meta.url);
+export let TEREN = (l => { if (!l) return "las"; if (new URLSearchParams(l.search).get("t") === "bukowa") return "bukowa"; const m = l.hash.match(/^#tu=[\d.]+,([\d.]+)/); return m ? terenZ(+m[1]) : "las"; })(globalThis.location);
+let KAT = adres(TEREN), idx = null;
+function ustawTeren(t) { if (t === TEREN) return; TEREN = t; KAT = adres(t); idx = prz = ds = wd = cale = rzL = null; for (const m of [PAK, paki.t, paki.f, kafle, wToku, RZ, rzTok]) m.clear(); oI = NaN; oK = null; }
 export async function rozpakuj(plik) {
   const o = await fetch(new URL(plik, KAT)); if (!o.ok) throw new Error(`Nie wczytał się plik ${plik}.`);
   return new Response(o.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
@@ -12,7 +16,7 @@ export const adresLasu = plik => new URL(plik, KAT).href;
 // Kafle spoza Gita są sklejone po 4 × 4 w pak/ (tools/paki.py). Gdy tego katalogu nie ma, mapa działa dalej, tylko mniej miejsc ma teren co 25 cm.
 const PAK = new Map(), paki = { t: new Map(), f: new Map() };
 export async function indeks() {
-  return idx ??= await Promise.all([json("index.json").catch(() => ({ kafle: {} })), json("pak/index.json").catch(() => ({}))]).then(([I, Q]) => { for (const [k, m] of Object.entries(Q)) { const [a, b] = k.split("_").map(Number); for (let q = 0; q < 16; q++) if (m >> q & 1) { const kk = `${a * 4 + q % 4}_${b * 4 + (q >> 2)}`; if (!Object.hasOwn(I.kafle, kk)) { I.kafle[kk] = [2022]; PAK.set(kk, [k, q]); } } } return I; });
+  return idx ??= Promise.all([json("index.json").catch(() => ({ kafle: {} })), json("pak/index.json").catch(() => ({}))]).then(([I, Q]) => { for (const [k, m] of Object.entries(Q)) { const [a, b] = k.split("_").map(Number); for (let q = 0; q < 16; q++) if (m >> q & 1) { const kk = `${a * 4 + q % 4}_${b * 4 + (q >> 2)}`; if (!Object.hasOwn(I.kafle, kk)) { I.kafle[kk] = [2022]; PAK.set(kk, [k, q]); } } } return I; });
 }
 async function zPaku(d, k) {
   const [p, q] = PAK.get(k), M = paki[d]; let o = M.get(p); if (o) M.delete(p); else { o = fetch(new URL(`pak/${d}/${p}.bin`, KAT)).then(r => { if (!r.ok) throw new Error("Nie wczytał się kawałek terenu."); return r.arrayBuffer(); }); o.catch(() => M.delete(p)); } M.set(p, o); if (M.size > 14) M.delete(M.keys().next().value);
@@ -113,6 +117,7 @@ export function kafelZZapasem(k, pz, zapas) {
 }
 const WK = 0.5;                                                          // projektant dostaje teren co 0,5 m
 export async function wycinek(E, N, bokX = 160, bokZ = 160) {
+  ustawTeren(terenZ(N));
   const E0 = Math.floor(E) + 0.25, N0 = Math.floor(N) + 0.25, nx = Math.round(bokX / WK) + 1, nz = Math.round(bokZ / WK) + 1, px = (nx - 1) * WK / 2, pz = (nz - 1) * WK / 2, L = [];
   for (let i = Math.floor((E0 - px - 1) / KAFEL); i <= Math.floor((E0 + px + 1) / KAFEL); i++) for (let j = Math.floor((N0 - pz - 1) / KAFEL); j <= Math.floor((N0 + pz + 1) / KAFEL); j++) L.push(`${i}_${j}`);
   const K = (await Promise.all(L.map(wczytajKafel))).filter(Boolean), P = await przeglad(), zE = [E0 - px, E0, E0 + px], zN = [N0 - pz, N0, N0 + pz];

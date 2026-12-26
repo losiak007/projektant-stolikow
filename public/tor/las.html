@@ -16,10 +16,11 @@
   <nav id="pasek" aria-label="Panele"><button data-m="trasy">Trasy</button><button data-m="warstwy">Warstwy</button><button data-m="narz">Narzędzia</button><button data-m="profil">Profil</button><button data-m="karta" hidden>Opis</button></nav>
   <a href="./">Projektant linii</a></header>
 <section id="lewy" aria-label="Trasy i warstwy">
+  <nav id="tereny" data-g="trasy" aria-label="Teren"><a href="las.html">Puszcza Wkrzańska</a><a href="las.html?t=bukowa">Puszcza Bukowa</a></nav>
   <h1 data-g="trasy">Gdzie jedziemy?</h1>
   <div id="lista" class="ltras" data-g="trasy"></div>
   <details id="inne" data-g="trasy" hidden><summary>Inne trasy, nieoficjalne</summary><div id="inne-l" class="ltras"></div></details>
-  <div class="rz" data-g="trasy"><button id="b-jedz" class="gl">Jedź rowerem</button><button id="b-lec">Przeleć</button></div>
+  <div class="rz" data-g="trasy" id="rz-tras"><button id="b-jedz" class="gl">Jedź rowerem</button><button id="b-lec">Przeleć</button></div>
   <div class="rz" data-g="narz"><button id="b-spr">Sprawdź singiel</button><button id="b-now">Nowy przebieg</button></div>
   <div class="rz" data-g="narz"><button id="b-gpx">Wczytaj ślady GPX</button><button id="b-por">Porównaj trasy</button></div><input type="file" id="gpx" accept=".gpx" multiple hidden>
   <div id="moje" data-g="trasy narz" hidden></div>

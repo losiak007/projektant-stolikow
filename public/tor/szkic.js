@@ -3,14 +3,15 @@ import * as T from "./vendor/three.js";
 import { ocen, podpowiedz, uprosc, gpx, gpxWiele, KLASY, klasa, RODZAJE } from "./przebieg.js";
 import { zPuwg, doPuwg } from "./teren.js";
 const $ = id => document.getElementById(id), n1 = (v, d = 1) => v.toFixed(d).replace(".", ","), pr = v => `${Math.round(v * 100)}%`, txt = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const KOL = KLASY.map(q => new T.Color(q[2])), PAM = "las-przebiegi", SLADY = ["#00a3c7", "#e8590c", "#8e5bd0", "#d9a400", "#c2255c", "#2b8a3e", "#3b5bdb", "#a0522d"];
+const KOL = KLASY.map(q => new T.Color(q[2])), SLADY = ["#00a3c7", "#e8590c", "#8e5bd0", "#d9a400", "#c2255c", "#2b8a3e", "#3b5bdb", "#a0522d"];
 
 export function szkic(A) {
+  const PAM = `las-przebiegi${A.pam}`, PAMJ = `las-jazdy${A.pam}`;             // każdy teren pamięta swoje ślady osobno
   const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -14 }), matP = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: 0.45, depthTest: false }), matO = new T.MeshBasicMaterial({ color: 0x14201d, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
   const gr = new T.Group(); let stan = null, ruch = null, raf = 0, moje = [], wodaF = () => 0, hak = document.createElement("div"); hak.id = "haki"; document.body.append(hak);
   try { moje = (JSON.parse(localStorage.getItem(PAM)) ?? []).filter(q => Array.isArray(q.pkt) && q.pkt.length > 1).slice(0, 300); } catch { /* prywatne okno */ }
   // długie zapisy (ponad 6 km po lesie) to całe jazdy: idą na wspólną warstwę zamiast na listę. Zapis: przyrosty co pół metra od rogu mapy.
-  const PAMJ = "las-jazdy"; let jazdy = []; try { jazdy = (JSON.parse(localStorage.getItem(PAMJ)) ?? []).filter(q => Array.isArray(q.l)); } catch { /* prywatne okno */ }
+  let jazdy = []; try { jazdy = (JSON.parse(localStorage.getItem(PAMJ)) ?? []).filter(q => Array.isArray(q.l)); } catch { /* prywatne okno */ }
   const zapiszJazdy = () => { try { localStorage.setItem(PAMJ, JSON.stringify(jazdy)); return true; } catch { return false; } };
   const przyrosty = k => { const [E, N] = A.rog(), O = []; let a = 0, b = 0; for (const [x, z] of uprosc(k, 1)) { const p = Math.round((A.SE() + x - E) * 2), q = Math.round((N - A.SN() + z) * 2); O.push(p - a, q - b); a = p; b = q; } return O; };
   const zapamietaj = () => { try { localStorage.setItem(PAM, JSON.stringify(moje)); } catch { /* pełna pamięć */ } };

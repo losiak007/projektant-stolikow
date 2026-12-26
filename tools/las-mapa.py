@@ -12,12 +12,11 @@ from pyproj import Transformer
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 import lidar as L
+from obszar import E0, E1, N0, N1, WE                    # obszar, m (obrys jest w środku); drugi teren: LAS_TEREN=bukowa
 
-E0, E1, N0, N1 = 199600, 210600, 629000, 642600          # obszar, m (obrys jest w środku)
 KR, PZ, PM, KG, CH = 10, 1.5, 10 / 3, 5, 1000            # siatka, zdjęcie, mapa, raster drzewostanów, porcja drzew [m]
 KT, KS = 512, 1                                          # kafel dokładnej rzeźby i jego krok [m]
 ROKI = ('2019', '2022')                                  # NMT: późniejszy na liście wygrywa (oba naloty wczesną wiosną, bez liści)
-WE = (202400, 634400, 3000 * 1.8, 5400)                  # dokładniejsza tekstura wokół singli: E, N, bok, bok
 Image.MAX_IMAGE_PIXELS = None
 SZ, WY = E1 - E0, N1 - N0
 GAT = {'SO': 0, 'ŚW': 1, 'MD': 1, 'DG': 1, 'JD': 1, 'BRZ': 3, 'TP': 3, 'OS': 3}     # 0 sosna, 1 stożkowe, 2 liściaste, 3 brzoza i topola
@@ -70,13 +69,13 @@ def teren(ark, obr):
     im, d, px = maska(KR); d.polygon(px(O), fill=255); wobr = np.asarray(im) > 0
     A = pole(ark, 'nmt'); im, d, px = maska(1); d.polygon(px(O), fill=255); wew = np.asarray(im) > 0; luki = np.mean(~np.isfinite(A[wew])); print('NMT: luki w obrysie %.3f%%' % (100 * luki), flush=True)
     if luki > .002: sys.exit('Brakuje arkuszy terenu w obrysie. Nie robię mapy, bo w dziurach wyszłyby zmyślone paski.')
-    m = nd.zoom(A[::4, ::4], 1, order=0); q = nd.distance_transform_edt(~np.isfinite(m), return_distances=False, return_indices=True); m = m[tuple(q)]; return np.where(np.isfinite(A), A, np.repeat(np.repeat(m, 4, 0), 4, 1)[:WY, :SZ]), O, wobr
+    m = nd.zoom(A[::4, ::4], 1, order=0); q = nd.distance_transform_edt(~np.isfinite(m), return_distances=False, return_indices=True); m = m[tuple(q)]; return np.where(np.isfinite(A), A, np.repeat(np.repeat(m, 4, 0), 4, 1)[:WY, :SZ]), O, wobr, wew
 
 
 def main():
-    if sys.argv[1] == '--rzezba': A, _, wobr = teren(sys.argv[2], sys.argv[3]); return print('kafli rzeźby', len(rzezba(A, wobr, sys.argv[4])))
+    if sys.argv[1] == '--rzezba': A, _, wobr, _ = teren(sys.argv[2], sys.argv[3]); return print('kafli rzeźby', len(rzezba(A, wobr, sys.argv[4])))
     ark, obr, bdl, bdot, miejsca, cel = sys.argv[1:]; M = json.load(open(miejsca, encoding='utf-8'))
-    A, O, wobr = teren(ark, obr)
+    A, O, wobr, wew = teren(ark, obr)
     # wysokości co 10 m
     G = nd.gaussian_filter(A, 2.5); nx, nz = SZ // KR + 1, WY // KR + 1; yy, xx = np.meshgrid(np.minimum(np.arange(nz) * KR, WY - 1), np.minimum(np.arange(nx) * KR, SZ - 1), indexing='ij'); W = np.round(G[yy, xx] * 100).astype(np.int64)
     dl = nd.binary_dilation(np.pad(wobr, ((0, 1), (0, 1)), mode='edge'), iterations=4); W[~dl] = 0; dd = np.diff(np.c_[np.zeros((nz, 1), np.int64), W], axis=1); dd[1:, 0] = np.diff(W[:, 0]); open(f'{cel}/przeglad.bin', 'wb').write(gzip.compress(dd.astype('<i2').tobytes(), 9, mtime=0)); del G
@@ -168,7 +167,7 @@ def main():
         e, n = P[0][0] if P else (0, 0)
         if E0 < e < E1 and N0 < n < N1 and wew[int(N1 - n), int(e - E0)]: Nz.setdefault(r['NAZWA'], [r['NAZWA'], round(e), round(n), r['RODZAJ'], r['LMIESZKANC'] or 0])
     # profil singla co 5 m; z kafli 0,5 m, a gdzie ich brak z NMT
-    kaf = {tuple(map(int, os.path.basename(p)[:-4].split('_'))): kafel(p) for p in glob.glob(f'{cel}/*_*.bin')}; roz = [np.median(H.reshape(64, len(H) // 64, 64, len(H) // 64).mean((1, 3)) - A[int(N1 - (j + 1) * 64):int(N1 - j * 64), i * 64 - E0:i * 64 - E0 + 64]) for (i, j), H in kaf.items()]; print('różnica kafli i NMT: mediana %.3f m, najw. %.3f' % (np.median(roz), np.max(np.abs(roz))))
+    kaf = {tuple(map(int, os.path.basename(p)[:-4].split('_'))): kafel(p) for p in glob.glob(f'{cel}/*_*.bin')}; roz = [np.median(H.reshape(64, len(H) // 64, 64, len(H) // 64).mean((1, 3)) - A[int(N1 - (j + 1) * 64):int(N1 - j * 64), i * 64 - E0:i * 64 - E0 + 64]) for (i, j), H in kaf.items()]; print('różnica kafli i NMT: mediana %.3f m, najw. %.3f' % (np.median(roz), np.max(np.abs(roz)))) if roz else None
     def wys(e, n):
         k = (math.floor(e / 64), math.floor(n / 64)); H = kaf.get(k); q = len(H) if H is not None else 0; return H[min(q - 1, int(((k[1] + 1) * 64 - n) * q / 64)), min(q - 1, int((e - k[0] * 64) * q / 64))] if q else A[int(N1 - n), int(e - E0)]
     prof = []

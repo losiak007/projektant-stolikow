@@ -235,6 +235,7 @@ function przyDrzewach() {
 const klucz = t => `tor-teren-${(+t.lat).toFixed(5)}-${(+t.lon).toFixed(5)}`;
 async function dajTeren(o, postep) {
   if (o.typ === "miejsce") return terenMiejsca(o.id);
+  document.querySelector('a.przy[href^="las.html"]').href = o.typ === "las" && o.N < 625000 ? "las.html?t=bukowa" : "las.html";      // „Las 3D" wraca do tej puszczy, w której projektujesz
   if (o.typ === "las") { const { wycinek } = await import("./las.js"); return terenZSiatki({ ...await wycinek(o.E, o.N), nazwa: "Las" }); }
   if (o.typ !== "lidar") return terenPlaski(o.spadek, o.kier || 0);
   try { const z = localStorage.getItem(klucz(o)); if (z) return terenZSiatki(JSON.parse(z)); } catch { /* brak pamięci */ }

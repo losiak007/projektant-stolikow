@@ -5,3 +5,4 @@ prywatne/
 # ok. 1,5 GB kafli tylko na serwer, patrz tools/paki.py i tools/wgraj.sh
 public/tor/dane/las/pak/
 public/tor/dane/las/bud/
+public/tor/dane/bukowa/

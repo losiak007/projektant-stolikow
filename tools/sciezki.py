@@ -11,7 +11,7 @@ Dane © autorzy OpenStreetMap, licencja ODbL."""
 import json, os, re, sys
 import numpy as np
 from pyproj import Transformer
-E0, E1, N0, N1 = 199600, 210600, 629000, 642600
+from obszar import E0, E1, N0, N1
 NIE = re.compile(r'Leśny Drapak|Leśny nowy|^Drapak|Celestyna|Garbat|Julietta|Gwiazda')      # to już mamy jako nasze trasy
 
 

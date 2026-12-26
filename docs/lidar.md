@@ -1,16 +1,18 @@
 # Las 3D: skąd dane i jak dokładne
 
-Strona `public/tor/las.html` (kod: `mapa.js`, dostęp do danych: `las.js`). Obszar ok. 115 km²: Pilchowo, Police, Skolwin, kawałek Warszewa.
+Strona `public/tor/las.html` (kod: `mapa.js`, dostęp do danych: `las.js`). Są dwa osobne tereny z przełącznikiem w panelu „Trasy”:
+Puszcza Wkrzańska (ok. 115 km²: Pilchowo, Police, Skolwin, Warszewo, Las Arkoński) i Puszcza Bukowa (ok. 111 km², `las.html?t=bukowa`, patrz niżej).
 
 ## Trzy poziomy terenu
 | Poziom | Siatka | Skąd | Gdzie |
 |---|---|---|---|
-| dokładny | 0,25 m (siatka 0,25 m do 80 m od środka widoku, dalej 0,5 m; cieniowanie 0,25 m) | chmura punktów LIDAR 2022 (GUGiK), `tools/lidar.py`, potem `tools/rzezba25.py` | pas przy singlach i Bike Park oraz przy innych ścieżkach rowerowych z OpenStreetMap, a wokół Bike Parku cały kwadrat ok. 0,9 × 1 km i cała okolica Gubałówki ok. 1,4 × 1,4 km; od 25.12.2026 także leśne ścieżki w Lesie Arkońskim oraz w Skolwinie, Stołczynie i Przęsocinie; całe Warszewo; razem 5931 kafli po 64 m |
+| dokładny | 0,25 m (siatka 0,25 m do 80 m od środka widoku, dalej 0,5 m; cieniowanie 0,25 m) | chmura punktów LIDAR 2022 (GUGiK), `tools/lidar.py`, potem `tools/rzezba25.py` | cały obszar północny (26 767 kafli po 64 m, z tego 5931 w Gicie, reszta w `pak/`); dziury są tylko na Odrze, Głębokim, stawach i dwóch dużych halach |
 | średni | 1 m (siatka 2 m, cieniowanie 1 m) | NMT 1 m z nalotu 2022, luki z 2019 | cały obszar, 481 kafli po 512 m |
 | ogólny | 10 m | jak wyżej | cały obszar, `przeglad.bin` |
 
 ## Zmierzona dokładność
 - Kafle 0,25 m, sprawdzian na co dziesiątym punkcie odłożonym przed liczeniem: błąd średniokwadratowy 2,5 cm, 95% punktów do 5,0 cm (1452 kafle, 1,30 mln punktów). Dołożone 374 kafle wokół Gubałówki: 2,5 cm i 5,1 cm (1,66 mln punktów). Po dołożeniu 2999 kafli (Las Arkoński, Skolwin, Stołczyn, Przęsocin) a potem 1106 kafli na Warszewie całość: 2,5 cm i 5,0 cm (5931 kafli, 5,78 mln punktów). Pod budynkami laser nie widzi gruntu, więc zostają tam gwiaździste wgłębienia; zakrywa je warstwa „Budynki”. Sześć kafli pominięto, bo laser dał tam za mało punktów gruntu; zostaje teren co 1 m.
+- Reszta obszaru północnego (20 836 kafli policzonych w nocy 25/26.12.2026), 17,6 mln odłożonych punktów: średnio 2,5 cm, najgorsza partia 3,3 cm.
 - Siatka 0,5 m rysowana wcześniej przy kamerze gubiła względem danych do 5 cm (99% oczek), na krawędziach miejscami ponad 40 cm. Dlatego z bliska jest teraz pełne 0,25 m.
 - Te same punkty, stara i nowa metoda (48 833 punkty z arkusza koło Garbatej i Celestynki): wszędzie 2,8 → 2,2 cm, na ostrych formach (10% najostrzejszych) 4,4 → 2,9 cm.
 - Sprawdzone i odrzucone: dołożenie nalotu 2019 do 2022 pogarsza wynik (2,1 → 2,7 cm), drugi przebieg z odrzucaniem punktów odstających nic nie zmienia, gęstsza siatka niż 0,25 m też nie.
@@ -70,3 +72,11 @@ wielokąty o wspólnych krawędziach, do tego kominy. Ściany stoją na obrysie 
 Dachówka pochodzi ze zdjęcia lotniczego. Samolot widzi domy z ukosa, więc dla każdego domu liczymy, o ile metrów na metr wysokości zdjęcie jest
 przesunięte, i prostujemy je. Ta sama liczba mówi, gdzie na ziemi leży „rozlany” dach: tam idzie łata z najbliższego otoczenia (`…g.webp`).
 Okna i ich rozstaw są umowne, bo elewacji z góry prawie nie widać. Kolor tynku to przybliżenie ze zdjęcia. Rysuje to `public/tor/budynki.js`.
+
+## Puszcza Bukowa
+Osobny zestaw danych `public/tor/dane/bukowa/` (ten sam układ plików co `dane/las/`), w całości poza Gitem, bo waży ok. 320 MB. Wgrywa go `tools/wgraj.sh`.
+- Zakres i wybór terenu: `tools/obszar.py`. Wszystkie skrypty czytają zmienną `LAS_TEREN` (domyślnie `las`, drugi teren `bukowa`). Strona wybiera teren po `?t=bukowa` albo po współrzędnej N w `#tu=` (granica N = 625 000).
+- Całość co 1 m, a Park Leśny Zdroje i okolice Jeziora Szmaragdowego (E 208000–211000, N 618000–621300) co 25 cm: 2443 kafle, sprawdzian na 2,47 mln odłożonych punktów: 2,5 cm, 95% do 4,9 cm. Laser z marca 2022, więc nowszych tras tu nie widać.
+- Zdjęcia: 30 marca 2021 (5 cm) w granicach miasta, marzec 2020 (25 cm) na południu i wschodzie. Granice starszych arkuszy i dopasowanie kolorów są w `tools/foto.py`. Kafle 25 cm leżą dziś tylko na nowszym zdjęciu. Przy dokładaniu kafli na południu trzeba w `mapa.js` wyłączyć tam dociąganie ostrości 5 cm z Geoportalu, bo wróci fioletowe zdjęcie.
+- Kolejność: `lidar.py`, `las-mapa.py`, `rzezba25.py`, `woda.py` (potrzebuje numba), `sciezki.py`, `ulice.py`, `foto.py`, `paki.py`.
+- Nie ma tu żadnych naszych ani nieoficjalnych tras. Dokładamy je tylko za zgodą budujących.

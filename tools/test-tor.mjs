@@ -142,9 +142,11 @@ const pr = dl => ({ typ: "prosta", dl });
 { // wycinek lasu dla projektanta: przy singlach i w głębi lasu, gdzie są tylko dane z mapy całości
   const fs = await import("node:fs"), stary = globalThis.fetch; globalThis.fetch = async u => fs.existsSync(new URL(u)) ? new Response(fs.readFileSync(new URL(u))) : new Response(null, { status: 404 });
   const { wycinek } = await import("../public/tor/las.js"), bez = t => t.H.every(Number.isFinite) && Math.abs(t.h?.(0, 0) ?? 0) < .01;
-  const a = await wycinek(204041, 634829), b = await wycinek(202500, 637500); let skok = 0; for (const t of [a, b]) for (let i = 1; i < t.H.length; i++) if (i % t.nx) skok = Math.max(skok, Math.abs(t.H[i] - t.H[i - 1]));
+  const a = await wycinek(204041, 634829), buk = fs.existsSync(new URL("../public/tor/dane/bukowa/index.json", import.meta.url)), zd = buk ? await wycinek(208520, 620560) : null, b = buk ? await wycinek(213000, 616000) : await wycinek(202500, 637500); let skok = 0; if (zd) for (let i = 1, E = i => 208520 + (i % zd.nx - (zd.nx - 1) / 2) * zd.krok; i < zd.H.length; i++) if (i % zd.nx && Math.floor(E(i) / 64) !== Math.floor(E(i - 1) / 64)) skok = Math.max(skok, Math.abs(zd.H[i] - zd.H[i - 1]));     // tam stoją prawdziwe murki, więc tylko styki kafli
+  for (const t of [a, b]) for (let i = 1; i < t.H.length; i++) if (i % t.nx) skok = Math.max(skok, Math.abs(t.H[i] - t.H[i - 1]));
   ok("wycinek lasu: Bike Park", bez(a) && a.drzewa.length > 50, `${a.drzewa.length} drzew, ${a.npm.toFixed(1)} m n.p.m.`);
   ok("wycinek lasu: bez kafli 0,5 m też są drzewa", bez(b) && !b.dokladny && b.drzewa.length > 100, `${b.drzewa.length} drzew, ${b.npm.toFixed(1)} m n.p.m.`);
+  if (buk) ok("wycinek: Puszcza Bukowa, Park Leśny Zdroje co 25 cm", bez(zd) && zd.dokladny && zd.drzewa.length > 100, `${zd.drzewa.length} drzew, ${zd.npm.toFixed(1)} m n.p.m.`); else console.log("pominięte: brak dane/bukowa/ (nie ma jej w Gicie)");
   ok("wycinek lasu: bez uskoków na stykach", skok < 1.5, `najw. ${skok.toFixed(2)} m na 0,5 m`);
   let poza = false; try { await wycinek(190000, 634829); } catch { poza = true; } ok("wycinek poza mapą odmawia", poza); globalThis.fetch = stary;
 }
