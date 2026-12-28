@@ -1,0 +1,10 @@
+# Tylko do przeliczania danych mapy (tools/*.py). Do strony i wdrożenia nie jest potrzebne.
+# python3 -m venv ~/las3d-venv && ~/las3d-venv/bin/pip install -r tools/wymagania.txt
+numpy
+scipy
+pillow
+laspy[lazrs]
+pyproj
+pyshp
+numba
+matplotlib

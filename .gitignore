@@ -6,3 +6,4 @@ prywatne/
 public/tor/dane/las/pak/
 public/tor/dane/las/bud/
 public/tor/dane/bukowa/
+.claude/settings.local.json

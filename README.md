@@ -116,8 +116,12 @@ Podgląd lokalny:
 npx http-server public -p 8653
 ```
 
+Na nowym komputerze: [`docs/nowy-komputer.md`](docs/nowy-komputer.md).
+
 Deploy (Cloudflare Pages):
 
 ```sh
-npx wrangler pages deploy
+zsh tools/wgraj.sh
 ```
+
+Nie używaj samego `npx wrangler pages deploy`: część danych mapy leży poza Gitem i `wgraj.sh` dokłada je do ostatniego commita.

@@ -11,8 +11,9 @@ Rozmowa po polsku, luźnym tonem. Jeden plik: **`public/index.html`** (vanilla J
 ## Jak uruchomić
 - Podgląd lokalny: `npx http-server public -p 8653`
 - Walidacja modelu: `node tools/selfeval.js` (kotwice do Lee, mtbr, Cutlaps, tabeli Trailism)
-- Deploy: `npx wrangler pages deploy` (Cloudflare Pages, projekt `stoliki`)
-- Na nowej maszynie zaloguj CLI: `gh auth login` oraz `npx wrangler login`
+- Deploy: `zsh tools/wgraj.sh` (Cloudflare Pages, projekt `stoliki`), zawsze po commicie. NIE samo `wrangler pages deploy`: dane mapy spoza Gita zniknęłyby ze strony
+- Na nowej maszynie: `node tools/nowy-komputer.mjs` i [`docs/nowy-komputer.md`](docs/nowy-komputer.md). Stan prac i co dalej: `prywatne/STAN.md` (nie ma go na GitHubie)
+- Po zmianie danych poza Gitem albo notatek pamięci: `node tools/nowy-komputer.mjs --spis`
 - Live: **https://stoliki.pages.dev** — to JEDYNY adres (decyzja: bez własnej domeny)
 
 ## Projektant linii 3D (v9)
