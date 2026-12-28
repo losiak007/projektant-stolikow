@@ -3,6 +3,15 @@
 Ten plik ładuje się automatycznie, gdy otworzysz Claude Code w tym repo.
 Pełna historia decyzji: [`docs/design-notes.md`](docs/design-notes.md).
 
+## Najpierw przeczytaj (katalog przenoszony na inny komputer od 28.12.2026)
+1. `prywatne/STAN.md`: na czym skończyliśmy, co dalej, gdzie co leży. Nie ma go na GitHubie.
+2. [`docs/nowy-komputer.md`](docs/nowy-komputer.md): jak uruchomić po skopiowaniu.
+3. [`docs/tor-3d.md`](docs/tor-3d.md) i [`docs/lidar.md`](docs/lidar.md): przed zmianami w projektancie 3D i w Lesie 3D.
+
+Przy pierwszym starcie na nowym komputerze puść `node tools/nowy-komputer.mjs`: sprawdza, czy wszystko się
+skopiowało, i przywraca notatki pamięci. Potem powiedz Tomkowi krótko, co jest, a czego brakuje.
+Katalog zostaje też na starym komputerze: przed pracą `git pull`, po pracy commit i push, żeby kopie się nie rozjechały.
+
 ## O projekcie
 Tomek (stowarzyszenie "Leśne Ścieżki") buduje stoliki (tabletopy), gapy i trasy rowerowe.
 Cel narzędzia: projektować łagodne, "family friendly" skocznie MTB i dawać wymiary koparce.
